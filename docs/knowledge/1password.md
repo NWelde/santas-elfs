@@ -9,8 +9,8 @@ is the heart of the demo. Every secret in these vaults is fake.
 
 ## The account
 
-- One 1Password account for the hackathon, owned by Ali, at
-  `minerva-3515.1password.com`.
+- One 1Password account for the hackathon, owned by Ali. Ask Ali for its
+  sign-in address: this repository is public, so it is not written here.
 - Nathan is invited as a member, and is given access to the Elf Tokens vault
   so his agents can run the elves.
 - Sign-in details stay with each person. They are never written here.
