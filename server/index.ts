@@ -1,3 +1,4 @@
+import { appendFile, mkdir } from 'node:fs/promises';
 import { createApp } from './app.js';
 import { ScriptedElves, type ElfRunner } from './elves.js';
 import { GrokElves } from './elves-grok.js';
@@ -25,7 +26,10 @@ const santa = new Santa({
   secrets,
   runner: chooseRunner(),
   pauseMs: Number(process.env.SANTA_PAUSE_MS ?? 1200),
-  logFile: '.santa/events.jsonl',
+  record: async event => {
+    await mkdir('.santa', { recursive: true });
+    await appendFile('.santa/events.jsonl', JSON.stringify(event) + '\n');
+  },
 });
 
 const server = createApp(santa).listen(3001, '127.0.0.1', () => {

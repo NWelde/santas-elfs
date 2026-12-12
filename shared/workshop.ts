@@ -5,7 +5,11 @@
 /** A workshop team. Its name is also the name of its vault. */
 export interface Team { name: string; emoji: string; color: string }
 
-export interface Elf { id: string; name: string; team: string; emoji: string }
+export interface Elf {
+  id: string; name: string; team: string; emoji: string;
+  /** For an agent someone plugged in: what powers it, such as "Claude". */
+  agent?: string;
+}
 
 export interface Task { id: string; title: string; elfId: string; goal: string }
 
@@ -49,7 +53,7 @@ export const ONE_PASSWORD_FEATURES: { feature: OnePasswordFeature; role: string 
 export type EventKind =
   | 'posted' | 'assigned' | 'step' | 'granted' | 'refused' | 'reprimand' | 'handoff'
   | 'borrow-requested' | 'borrow-approved' | 'borrow-denied' | 'borrow-used'
-  | 'done' | 'failed';
+  | 'joined' | 'done' | 'failed';
 
 /** One line of Santa's log. It never contains a secret value. */
 export interface WorkshopEvent {
@@ -70,6 +74,9 @@ export interface WorkshopView {
 
 /** The longest task someone can type into the task box. */
 export const MAX_TASK_TITLE = 140;
+
+/** The longest name for an agent, or for what powers it. */
+export const MAX_AGENT_NAME = 32;
 
 /** Splits `op://vault/item/field` into its parts, or returns null. */
 export function parseReference(reference: string) {
