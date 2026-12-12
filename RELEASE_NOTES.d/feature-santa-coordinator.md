@@ -1,0 +1,1 @@
+Santa's workshop opens. Santa assigns tasks to three elves, keeps each elf inside its own team's vault, tells off an elf that peeks at another team's secret, and can allow one borrow when an elf asks first. Runs on fake vaults until 1Password is connected.
