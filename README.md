@@ -32,6 +32,17 @@ to borrow Santa's list, answer him in Santa's log.
 With no 1Password token set, the workshop runs on fake vaults with obviously
 fake values. See `.env.example` for how 1Password plugs in.
 
+**Give the elves a brain.** Type a task into "Write to an elf" and the elf
+plans it. With a Grok key, Grok plans the steps live, including which secret
+the elf wants, and Santa still decides what it may open. The key lives in the
+1Password Environment `santa-elf` and is loaded at start-up:
+
+```sh
+op run --environment <environment id> -- npm run dev
+```
+
+Without a key the elves follow their script, and the screen says so.
+
 ## Check it
 
 ```sh

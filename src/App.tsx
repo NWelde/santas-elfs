@@ -1,7 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { OnePasswordFeature, WorkshopEvent, WorkshopView } from '../shared/workshop';
-import { ONE_PASSWORD_FEATURES } from '../shared/workshop';
+import { MAX_TASK_TITLE, ONE_PASSWORD_FEATURES } from '../shared/workshop';
 import { GraphCanvas, type GraphNode } from './GraphCanvas';
+import { scores } from './workshopEffects';
+import { useWorkshopSound } from './useWorkshopSound';
 
 const KIND_ICON: Record<WorkshopEvent['kind'], string> = {
   posted: '📌', assigned: '📜', step: '🔨', granted: '🔑', refused: '🔒', reprimand: '🎅', handoff: '🔀',
@@ -20,28 +22,48 @@ export function App() {
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
 
+  const { enabled, failed, toggle, play } = useWorkshopSound();
+  const latestRequest = useRef(0);
+
   async function load() {
+    const request = ++latestRequest.current;
     try {
       const response = await fetch('/api/v1/workshop');
       if (!response.ok) throw new Error();
-      setView(await response.json());
+      const snapshot = await response.json();
+      if (request !== latestRequest.current) return;
+      setView(snapshot);
       setError(null);
-    } catch { setError('Santa is not answering. Start the workshop with npm run dev.'); }
+    } catch {
+      if (request === latestRequest.current) setError('Santa is not answering. Start the workshop with npm run dev.');
+    }
   }
 
   useEffect(() => {
     void load();
     const feed = new EventSource('/api/v1/events');
-    feed.onmessage = () => { void load(); };
+    feed.onmessage = message => {
+      play(JSON.parse(message.data));
+      void load();
+    };
     feed.onerror = () => setError('Lost the live feed. Retrying...');
-    feed.onopen = () => setError(null);
+    feed.onopen = () => { void load(); };
     return () => feed.close();
-  }, []);
+  }, [play]);
 
-  async function post(path: string) {
-    const response = await fetch(path, { method: 'POST' });
+  async function post(path: string, body?: unknown) {
+    const response = await fetch(path, body === undefined ? { method: 'POST' } : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
     if (!response.ok) setError((await response.json().catch(() => ({}))).error ?? 'Santa said no.');
     else void load();
+    return response.ok;
+  }
+
+  const [letterElf, setLetterElf] = useState('gregg');
+  const [letter, setLetter] = useState('');
+  async function sendLetter(event: React.FormEvent) {
+    event.preventDefault();
+    if (!letter.trim()) return;
+    if (await post('/api/v1/tasks', { elfId: letterElf, title: letter })) setLetter('');
   }
 
   const events = view?.events ?? [];
@@ -74,14 +96,29 @@ export function App() {
     <header className="topbar">
       <span className="brand">🎄 santas-elfs</span>
       <span className="workspace-label">Santa's workshop, guarded by 1Password</span>
+      <span className={`op-pill brain-pill ${view && view.brain !== 'script' ? 'live' : ''}`}>🧠 Elves {view?.brain === 'script' || !view ? <>follow <strong>a script</strong></> : <>think with <strong>{view.brain}</strong></>}</span>
       <span className={`op-pill ${view?.secretSource === '1Password' ? 'live' : ''}`}>🔐 Secrets from <strong>{view?.secretSource ?? '...'}</strong></span>
     </header>
     <div className="lights" aria-hidden="true">{Array.from({ length: 28 }, (_, index) => <span key={index} className={LIGHTS[index % LIGHTS.length]} style={{ animationDelay: `${(index % 7) * 0.3}s` }} />)}</div>
     <main>
       <div className="project-toolbar">
         <div className="breadcrumb"><strong>The North Pole</strong><span>·</span><span className="crumb-note">{view?.tasks.length ?? 0} tasks on the board</span></div>
-        <div className="workspace-actions"><button className="primary start" onClick={() => void post('/api/v1/demo')}>🎅 Start the workshop</button></div>
+        <div className="workspace-actions">
+          <button className="sound" aria-label="Workshop sound" aria-pressed={enabled} onClick={toggle}>
+            {enabled ? '🔊 Sound on' : '🔇 Sound off'}
+          </button>
+          <button className="primary start" onClick={() => void post('/api/v1/demo')}>🎅 Start the workshop</button>
+        </div>
       </div>
+      {failed && <p role="status">Sound unavailable. Click the sound button to retry.</p>}
+      <form className="letter" onSubmit={event => void sendLetter(event)}>
+        <span className="letter-label">📮 Write to an elf</span>
+        <select aria-label="Elf" value={letterElf} onChange={event => setLetterElf(event.target.value)}>
+          {view?.elves.map(elf => <option key={elf.id} value={elf.id}>{elf.name} · {elf.team}</option>)}
+        </select>
+        <input aria-label="Task" value={letter} maxLength={MAX_TASK_TITLE} placeholder="Send presents to everyone" onChange={event => setLetter(event.target.value)} />
+        <button className="primary" type="submit" disabled={!letter.trim()}>Send to the workshop</button>
+      </form>
       {error && <p className="error">{error}</p>}
       <div className="layout">
         <div className="stage">
@@ -91,6 +128,16 @@ export function App() {
         </div>
         <aside className="inspector log-panel">
           <div className="chat-header"><span className="mini">📜</span><div><strong>Santa's log</strong><small>{selected ? `Only ${elfName(selected)}` : 'Every elf, live'}</small></div></div>
+          {view && <table className="naughty-list">
+            <caption>Naughty list</caption>
+            <thead><tr><th scope="col">Elf</th><th scope="col">Refusals</th><th scope="col">Borrows</th></tr></thead>
+            <tbody>{scores(view.elves, events).map(({ elf, refusals, borrows }) =>
+              <tr key={elf.id}>
+                <th scope="row">{elf.name}</th>
+                <td className={refusals ? 'naughty' : ''}>{refusals}</td><td>{borrows}</td>
+              </tr>
+            )}</tbody>
+          </table>}
           <div className="agent-activity">
             {pending.map(borrow => <div key={borrow.id} className="borrow">
               <p className="borrow-title">🙋 {elfName(borrow.elfId)} asks to borrow</p>

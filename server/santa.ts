@@ -2,7 +2,7 @@ import { appendFile, mkdir } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import type { Borrow, Elf, ElfStep, EventKind, OnePasswordFeature, Task, WorkshopEvent, WorkshopView } from '../shared/workshop.js';
-import { parseReference } from '../shared/workshop.js';
+import { MAX_TASK_TITLE, parseReference } from '../shared/workshop.js';
 import { ApiError } from './errors.js';
 import type { ElfRunner } from './elves.js';
 import { AccessDenied, SANTA, type SecretProvider } from './secrets.js';
@@ -53,11 +53,13 @@ export class Santa {
   private running = new Set<string>();
   private listeners = new Set<(event: WorkshopEvent) => void>();
   private reprimands = 0;
+  private tasks: Task[] = structuredClone(tasks);
+  private typed = 0;
 
   constructor(private options: SantaOptions) {}
 
   view(): WorkshopView {
-    return { teams, elves, tasks, borrows: structuredClone(this.borrows), events: structuredClone(this.events), secretSource: this.options.secrets.name };
+    return { teams, elves, tasks: structuredClone(this.tasks), brain: this.options.runner.name, borrows: structuredClone(this.borrows), events: structuredClone(this.events), secretSource: this.options.secrets.name };
   }
 
   subscribe(listener: (event: WorkshopEvent) => void) {
@@ -69,6 +71,7 @@ export class Santa {
   reset() {
     if (this.running.size) throw new ApiError(409, 'Wait for the elves to finish first.');
     this.events = []; this.borrows = []; this.paused.clear(); this.reprimands = 0;
+    this.tasks = structuredClone(tasks);
   }
 
   /** Runs every task in order, the way the live demo does. */
@@ -76,8 +79,20 @@ export class Santa {
     for (const task of tasks) await this.runTask(task.id);
   }
 
+  /** A task someone typed into the task box. The elf's brain plans it. */
+  addTask(elfId: string, title: string): Task {
+    const elf = elves.find(item => item.id === elfId);
+    if (!elf) throw new ApiError(400, 'Pick an elf from the workshop.');
+    const clean = title.trim().replace(/\s+/g, ' ');
+    if (!clean) throw new ApiError(400, 'Type a task for the elf.');
+    if (clean.length > MAX_TASK_TITLE) throw new ApiError(400, `Keep the task under ${MAX_TASK_TITLE} characters.`);
+    const task: Task = { id: `typed-${++this.typed}`, title: clean, elfId: elf.id, goal: clean };
+    this.tasks.push(task);
+    return task;
+  }
+
   async runTask(taskId: string) {
-    const task = tasks.find(item => item.id === taskId);
+    const task = this.tasks.find(item => item.id === taskId);
     if (!task) throw new ApiError(404, 'No such task.');
     const elf = elves.find(item => item.id === task.elfId);
     if (!elf) throw new ApiError(409, 'This task has no elf.');
@@ -87,7 +102,11 @@ export class Santa {
     try {
       await this.log('posted', null, task, `Santa pinned "${task.title}" to the North Pole board.`, { feature: 'Items API' });
       await this.log('assigned', elf, task, `Santa asked ${elf.name} to: ${task.title}.`, { feature: 'Service accounts' });
-      const steps = await this.options.runner.plan(elf, task);
+      const { runner } = this.options;
+      const steps = await runner.plan(elf, task);
+      if (runner.name !== 'script') {
+        await this.log('step', elf, task, `${elf.name} asked ${runner.name} for a plan and got ${steps.length} steps. The model key came from Santa's start-up environment; ${elf.name} never sees it.`, { feature: 'Environments' });
+      }
       await this.continue({ task, elf, steps, next: 0 });
     } finally { this.running.delete(task.id); }
   }
@@ -100,7 +119,7 @@ export class Santa {
     borrow.status = approve ? 'approved' : 'denied';
     borrow.decidedAt = new Date().toISOString();
     const elf = elves.find(item => item.id === borrow.elfId)!;
-    const task = tasks.find(item => item.id === borrow.taskId)!;
+    const task = this.tasks.find(item => item.id === borrow.taskId)!;
     await this.log(approve ? 'borrow-approved' : 'borrow-denied', elf, task,
       approve ? `Santa said yes: a one-time share of ${label(borrow.reference)} for ${elf.name}, gone within the hour.` : `Santa said no to ${elf.name}'s request.`,
       { reference: borrow.reference, borrowId: borrow.id, feature: approve ? 'Item sharing' : undefined });
