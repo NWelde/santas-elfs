@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { OnePasswordFeature, WorkshopEvent, WorkshopView } from '../shared/workshop';
-import { ONE_PASSWORD_FEATURES } from '../shared/workshop';
+import { MAX_TASK_TITLE, ONE_PASSWORD_FEATURES } from '../shared/workshop';
 import { GraphCanvas, type GraphNode } from './GraphCanvas';
 
 const KIND_ICON: Record<WorkshopEvent['kind'], string> = {
@@ -38,10 +38,19 @@ export function App() {
     return () => feed.close();
   }, []);
 
-  async function post(path: string) {
-    const response = await fetch(path, { method: 'POST' });
+  async function post(path: string, body?: unknown) {
+    const response = await fetch(path, body === undefined ? { method: 'POST' } : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
     if (!response.ok) setError((await response.json().catch(() => ({}))).error ?? 'Santa said no.');
     else void load();
+    return response.ok;
+  }
+
+  const [letterElf, setLetterElf] = useState('gregg');
+  const [letter, setLetter] = useState('');
+  async function sendLetter(event: React.FormEvent) {
+    event.preventDefault();
+    if (!letter.trim()) return;
+    if (await post('/api/v1/tasks', { elfId: letterElf, title: letter })) setLetter('');
   }
 
   const events = view?.events ?? [];
@@ -74,6 +83,7 @@ export function App() {
     <header className="topbar">
       <span className="brand">🎄 santas-elfs</span>
       <span className="workspace-label">Santa's workshop, guarded by 1Password</span>
+      <span className={`op-pill brain-pill ${view && view.brain !== 'script' ? 'live' : ''}`}>🧠 Elves {view?.brain === 'script' || !view ? <>follow <strong>a script</strong></> : <>think with <strong>{view.brain}</strong></>}</span>
       <span className={`op-pill ${view?.secretSource === '1Password' ? 'live' : ''}`}>🔐 Secrets from <strong>{view?.secretSource ?? '...'}</strong></span>
     </header>
     <div className="lights" aria-hidden="true">{Array.from({ length: 28 }, (_, index) => <span key={index} className={LIGHTS[index % LIGHTS.length]} style={{ animationDelay: `${(index % 7) * 0.3}s` }} />)}</div>
@@ -82,6 +92,14 @@ export function App() {
         <div className="breadcrumb"><strong>The North Pole</strong><span>·</span><span className="crumb-note">{view?.tasks.length ?? 0} tasks on the board</span></div>
         <div className="workspace-actions"><button className="primary start" onClick={() => void post('/api/v1/demo')}>🎅 Start the workshop</button></div>
       </div>
+      <form className="letter" onSubmit={event => void sendLetter(event)}>
+        <span className="letter-label">📮 Write to an elf</span>
+        <select aria-label="Elf" value={letterElf} onChange={event => setLetterElf(event.target.value)}>
+          {view?.elves.map(elf => <option key={elf.id} value={elf.id}>{elf.name} · {elf.team}</option>)}
+        </select>
+        <input aria-label="Task" value={letter} maxLength={MAX_TASK_TITLE} placeholder="Send presents to everyone" onChange={event => setLetter(event.target.value)} />
+        <button className="primary" type="submit" disabled={!letter.trim()}>Send to the workshop</button>
+      </form>
       {error && <p className="error">{error}</p>}
       <div className="layout">
         <div className="stage">

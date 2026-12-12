@@ -64,7 +64,12 @@ export interface WorkshopView {
   teams: Team[]; elves: Elf[]; tasks: Task[];
   borrows: Borrow[]; events: WorkshopEvent[];
   secretSource: 'fake vaults' | '1Password';
+  /** What plans the elves' steps: the fixed script, or a model such as Grok. */
+  brain: string;
 }
+
+/** The longest task someone can type into the task box. */
+export const MAX_TASK_TITLE = 140;
 
 /** Splits `op://vault/item/field` into its parts, or returns null. */
 export function parseReference(reference: string) {

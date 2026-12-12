@@ -1,10 +1,13 @@
 import type { Elf, ElfStep, Task } from '../shared/workshop.js';
+import { secretCatalog } from './workshop-data.js';
 
 /**
  * Turns a task into steps. A model-backed runner (#8) implements the same
  * interface. Runners only ever see secret references, never values.
  */
 export interface ElfRunner {
+  /** Shown on the screen: "script", or the model's name. */
+  readonly name: string;
   plan(elf: Elf, task: Task): Promise<ElfStep[]>;
 }
 
@@ -32,7 +35,19 @@ const scripts: Record<string, ElfStep[]> = {
 };
 
 export class ScriptedElves implements ElfRunner {
-  async plan(_elf: Elf, task: Task) {
-    return structuredClone(scripts[task.id] ?? [{ say: task.goal }]);
+  readonly name = 'script';
+  async plan(elf: Elf, task: Task) {
+    return structuredClone(scripts[task.id] ?? typedTask(elf, task));
   }
+}
+
+/**
+ * Without a model, a typed task still goes through the gate: the elf uses
+ * its own team's secret, which its login may open.
+ */
+function typedTask(elf: Elf, task: Task): ElfStep[] {
+  const own = secretCatalog.find(reference => reference.startsWith(`op://${elf.team}/`));
+  return [
+    { say: `On it: ${task.goal}`, tool: 'build', ...(own ? { secret: own } : {}) },
+  ];
 }
