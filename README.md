@@ -10,6 +10,9 @@ When an elf asks first, Santa can allow one use of a secret.
 Built for Santa's Agenthon (1Password and Grok Bot, December 2026), on top of
 the foundation of Coordi. The plan is in `docs/design/santas-elfs-plan.md`.
 
+
+**Demo video:** [docs/demo](docs/demo/README.md), a 33-second recording of the live app.
+
 ## Run it
 
 You need Node 22.12 or newer.

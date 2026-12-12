@@ -39,6 +39,12 @@ export function createApp(santa: Santa) {
   });
 
   // Starts the whole demo and answers at once; the screen follows the feed.
+  // Clears the board without starting a run, so a recording opens on a clean workshop.
+  app.post('/api/v1/reset', (_request, response) => {
+    santa.reset();
+    response.json(santa.view());
+  });
+
   app.post('/api/v1/demo', (_request, response) => {
     santa.reset();
     void santa.runAll().catch(error => console.error('Demo run stopped:', error));
