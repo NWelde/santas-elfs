@@ -51,6 +51,14 @@ export function createApp(santa: Santa) {
     response.status(202).json({ started: true });
   });
 
+  app.post('/api/v1/tasks', (request, response) => {
+    const { elfId, title } = (request.body ?? {}) as { elfId?: unknown; title?: unknown };
+    if (typeof elfId !== 'string' || typeof title !== 'string') throw new ApiError(400, 'Send an elf and a task.');
+    const task = santa.addTask(elfId, title);
+    void santa.runTask(task.id).catch(error => console.error('Typed task stopped:', error));
+    response.status(202).json(task);
+  });
+
   app.post('/api/v1/tasks/:taskId/run', (request, response) => {
     void santa.runTask(request.params.taskId).catch(error => console.error('Task stopped:', error));
     response.status(202).json({ started: true });

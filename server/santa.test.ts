@@ -118,7 +118,7 @@ test('no secret value ever reaches the log', async () => {
 
 test('an elf runner never receives secret values', async () => {
   const seen: unknown[] = [];
-  const spy: ElfRunner = { async plan(elf: Elf, task: Task): Promise<ElfStep[]> { seen.push(elf, task); return new ScriptedElves().plan(elf, task); } };
+  const spy: ElfRunner = { name: 'script', async plan(elf: Elf, task: Task): Promise<ElfStep[]> { seen.push(elf, task); return new ScriptedElves().plan(elf, task); } };
   await santa(spy).runAll();
   const text = JSON.stringify(seen);
   for (const value of allSecretValues) assert.ok(!text.includes(value));
@@ -143,4 +143,18 @@ test('every 1Password moment in the story names its feature', async () => {
   assert.deepEqual(byKind('refused'), ['Vaults']);
   assert.deepEqual(byKind('borrow-used'), ['Item sharing']);
   assert.ok(s.view().events.some(event => event.feature === 'op run'));
+});
+
+test('a typed task joins the board and runs; bad input is turned away', async () => {
+  const s = santa();
+  const task = s.addTask('gregg', '  Send presents   to everyone ');
+  assert.equal(task.title, 'Send presents to everyone');
+  assert.ok(s.view().tasks.some(item => item.id === task.id));
+  await s.runTask(task.id);
+  assert.equal(kinds(s, task.id).at(-1), 'done');
+  assert.throws(() => s.addTask('nobody', 'hi'), /Pick an elf/);
+  assert.throws(() => s.addTask('gregg', '   '), /Type a task/);
+  assert.throws(() => s.addTask('gregg', 'x'.repeat(141)), /under 140/);
+  s.reset();
+  assert.ok(!s.view().tasks.some(item => item.id === task.id), 'reset clears typed tasks');
 });

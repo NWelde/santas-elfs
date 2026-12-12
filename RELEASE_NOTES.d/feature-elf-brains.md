@@ -1,0 +1,1 @@
+Anyone can now write a task to an elf from the workshop screen. With a Grok key, loaded from a 1Password Environment, Grok plans the elf's steps live, and Santa still refuses any secret from another team. Without a key, the elves follow their script.

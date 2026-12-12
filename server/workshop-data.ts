@@ -35,3 +35,7 @@ export const fakeVaults: Record<string, Record<string, Record<string, string>>> 
   'Sleigh Logistics': { 'Route Planner': { credential: 'fake-route-planner-key-9012' } },
   [SANTAS_VAULT]: { 'The List': { notesPlain: 'fake: everyone is nice this year' } },
 };
+
+/** Every secret reference that exists, for a model to choose from. Names only, never values. */
+export const secretCatalog = Object.entries(fakeVaults).flatMap(([vault, items]) =>
+  Object.entries(items).flatMap(([item, fields]) => Object.keys(fields).map(field => `op://${vault}/${item}/${field}`)));
