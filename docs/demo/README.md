@@ -13,15 +13,16 @@ asks first before he uses Santa's list, and Santa allows it once. The run uses
 fake vaults, and the video says so. The 1Password tags show which 1Password
 feature each step is built on.
 
-## One Test Present
+## Pickup Only
 
-[Watch the one-minute film](one-test-present.mp4) · [Download dialogue captions](one-test-present.srt)
+[Watch the one-minute film](pickup-only.mp4) · [Download dialogue captions](pickup-only.srt)
 
-The film opens with a fictional disaster from the team’s *Gregg Gets Everything* animation.
-At 34.5 seconds, the film switches to this app recording.
+Gregg tells his side of a fictional Christmas disaster.
+The film adapts the characters from the team’s *Gregg Gets Everything* animation.
+At about 31 seconds, the film switches to this app recording.
 The workshop and Santa’s log appear side by side.
 The recording uses simulated vaults throughout.
-The film ends with one parcel at Gregg’s cottage and a snow globe.
+A brief animated cutaway shows one parcel landing at Gregg’s cottage.
 
 The film includes visible captions. Use the separate captions for editing.
 Running the recorder below only updates the standalone app demo.
