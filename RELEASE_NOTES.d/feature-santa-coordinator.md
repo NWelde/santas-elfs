@@ -1,0 +1,1 @@
+Santa's workshop opens. Santa assigns tasks to three elves, keeps each elf inside its own team's 1Password vault, tells Gregg off when he reaches for the sleigh's key, and hands the job to the elf who owns it. An elf that asks first can get one borrow. Runs on fake vaults until 1Password is connected.
