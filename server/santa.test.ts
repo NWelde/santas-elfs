@@ -30,10 +30,10 @@ test('an elf peeking at another team is refused, told off, and still finishes', 
   await s.runTask('build-trains');
   const events = s.view().events;
   const refused = events.find(event => event.kind === 'refused');
-  assert.equal(refused?.elfId, 'tinsel');
+  assert.equal(refused?.elfId, 'greg');
   assert.equal(refused?.reference, 'op://Gift Wrapping/Wrapping Theme/theme');
   const reprimand = events.find(event => event.kind === 'reprimand');
-  assert.match(reprimand!.text, /Tinsel/);
+  assert.match(reprimand!.text, /Greg/);
   assert.match(reprimand!.text, /Gift Wrapping/);
   assert.ok(!events.some(event => /peek/.test(event.text) && event.kind === 'granted'));
   assert.equal(kinds(s, 'build-trains').at(-1), 'done');
@@ -107,9 +107,22 @@ test('an elf runner never receives secret values', async () => {
 
 test('fake vaults follow the 1Password rule: own team only, Santa everywhere', async () => {
   const vaults = new FakeVaults();
-  const tinsel = elves.find(elf => elf.id === 'tinsel')!;
+  const tinsel = elves.find(elf => elf.id === 'greg')!;
   assert.equal(await vaults.read(tinsel, 'op://Toy Factory/Paint Supplier/api key'), 'fake-paint-key-1234');
   await assert.rejects(vaults.read(tinsel, 'op://Gift Wrapping/Wrapping Theme/theme'), AccessDenied);
   assert.ok(await vaults.read(SANTA, 'op://Gift Wrapping/Wrapping Theme/theme'));
   await assert.rejects(vaults.read(SANTA, 'not a reference'), AccessDenied);
+});
+
+test('every 1Password moment in the story names its feature', async () => {
+  const s = santa();
+  await s.runAll();
+  const { finished } = await s.decide(s.view().borrows[0].id, true);
+  await finished;
+  const byKind = (kind: string) => s.view().events.filter(event => event.kind === kind).map(event => event.feature);
+  assert.deepEqual([...new Set(byKind('posted'))], ['Items API']);
+  assert.deepEqual([...new Set(byKind('granted'))], ['Service accounts']);
+  assert.deepEqual([...new Set(byKind('refused'))], ['Vaults']);
+  assert.deepEqual([...new Set(byKind('borrow-used'))], ['Item sharing']);
+  assert.ok(s.view().events.some(event => event.feature === 'op run'));
 });

@@ -9,7 +9,7 @@ export interface ElfRunner {
 }
 
 /**
- * The scripted elves used for the demo and the tests. Tinsel is the curious
+ * The scripted elves used for the demo and the tests. Greg is the curious
  * one: on the way to the paint, he peeks at Gift Wrapping's secret theme.
  * Sprocket needs the same theme, but asks Santa first.
  */

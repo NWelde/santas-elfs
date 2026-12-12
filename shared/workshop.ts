@@ -28,8 +28,26 @@ export interface Borrow {
   status: BorrowStatus; createdAt: string; decidedAt: string | null;
 }
 
+/**
+ * The 1Password feature each part of the workshop is built on. Every log line
+ * names the feature it stands for, so the demo can show where 1Password works.
+ */
+export type OnePasswordFeature =
+  | 'Vaults' | 'Service accounts' | 'Secret references' | 'op run'
+  | 'Items API' | 'Item sharing' | 'Environments';
+
+export const ONE_PASSWORD_FEATURES: { feature: OnePasswordFeature; role: string }[] = [
+  { feature: 'Vaults', role: 'One vault per workshop team. Santa\'s list has its own.' },
+  { feature: 'Service accounts', role: 'Each elf has its own login, allowed into its team\'s vault only.' },
+  { feature: 'Secret references', role: 'Elves name secrets as op:// links and never hold the values.' },
+  { feature: 'op run', role: 'A secret goes into the tool when it runs, never into the elf\'s model.' },
+  { feature: 'Items API', role: 'Santa pins every task to the North Pole board, a vault of its own.' },
+  { feature: 'Item sharing', role: 'A borrow is a one-time share that expires within the hour.' },
+  { feature: 'Environments', role: 'Each elf\'s model key lives in a 1Password Environment.' },
+];
+
 export type EventKind =
-  | 'assigned' | 'step' | 'granted' | 'refused' | 'reprimand'
+  | 'posted' | 'assigned' | 'step' | 'granted' | 'refused' | 'reprimand'
   | 'borrow-requested' | 'borrow-approved' | 'borrow-denied' | 'borrow-used'
   | 'done' | 'failed';
 
@@ -38,6 +56,8 @@ export interface WorkshopEvent {
   id: number; at: string; kind: EventKind;
   elfId: string | null; taskId: string | null;
   text: string; reference?: string; borrowId?: string;
+  /** The 1Password feature this moment relies on. */
+  feature?: OnePasswordFeature;
 }
 
 export interface WorkshopView {

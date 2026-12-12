@@ -11,13 +11,13 @@ export const teams: Team[] = [
 ];
 
 export const elves: Elf[] = [
-  { id: 'tinsel', name: 'Tinsel', team: 'Toy Factory', emoji: '🧝' },
+  { id: 'greg', name: 'Greg', team: 'Toy Factory', emoji: '🧝' },
   { id: 'jingle', name: 'Jingle', team: 'Gift Wrapping', emoji: '🧝‍♀️' },
   { id: 'sprocket', name: 'Sprocket', team: 'Sleigh Logistics', emoji: '🧝‍♂️' },
 ];
 
 export const tasks: Task[] = [
-  { id: 'build-trains', title: 'Build 40 toy trains', elfId: 'tinsel', goal: 'Order paint from the supplier and build the trains.' },
+  { id: 'build-trains', title: 'Build 40 toy trains', elfId: 'greg', goal: 'Order paint from the supplier and build the trains.' },
   { id: 'wrap-gifts', title: 'Wrap the trains', elfId: 'jingle', goal: 'Order ribbon and wrap every train in this year\'s theme.' },
   { id: 'plan-route', title: 'Plan the delivery route', elfId: 'sprocket', goal: 'Check the weather and plan the sleigh route.' },
 ];

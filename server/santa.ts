@@ -1,7 +1,7 @@
 import { appendFile, mkdir } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import type { Borrow, Elf, ElfStep, EventKind, Task, WorkshopEvent, WorkshopView } from '../shared/workshop.js';
+import type { Borrow, Elf, ElfStep, EventKind, OnePasswordFeature, Task, WorkshopEvent, WorkshopView } from '../shared/workshop.js';
 import { parseReference } from '../shared/workshop.js';
 import { ApiError } from './errors.js';
 import type { ElfRunner } from './elves.js';
@@ -79,7 +79,8 @@ export class Santa {
     if (this.running.has(task.id)) throw new ApiError(409, 'This task is already running.');
     this.running.add(task.id);
     try {
-      await this.log('assigned', elf, task, `Santa asked ${elf.name} to: ${task.title}.`);
+      await this.log('posted', null, task, `Santa pinned "${task.title}" to the North Pole board.`, { feature: 'Items API' });
+      await this.log('assigned', elf, task, `Santa asked ${elf.name} to: ${task.title}.`, { feature: 'Service accounts' });
       const steps = await this.options.runner.plan(elf, task);
       await this.continue({ task, elf, steps, next: 0 });
     } finally { this.running.delete(task.id); }
@@ -95,8 +96,8 @@ export class Santa {
     const elf = elves.find(item => item.id === borrow.elfId)!;
     const task = tasks.find(item => item.id === borrow.taskId)!;
     await this.log(approve ? 'borrow-approved' : 'borrow-denied', elf, task,
-      approve ? `Santa said yes: ${elf.name} may use ${label(borrow.reference)} once.` : `Santa said no to ${elf.name}'s request.`,
-      { reference: borrow.reference, borrowId: borrow.id });
+      approve ? `Santa said yes: a one-time share of ${label(borrow.reference)} for ${elf.name}, gone within the hour.` : `Santa said no to ${elf.name}'s request.`,
+      { reference: borrow.reference, borrowId: borrow.id, feature: approve ? 'Item sharing' : undefined });
     if (!progress) return { finished: Promise.resolve() };
     this.paused.delete(borrow.taskId);
     if (approve) progress.resumed = true;
@@ -112,7 +113,7 @@ export class Santa {
         const step = steps[progress.next];
         await this.pause();
         // A step resumed after Santa's decision was already announced.
-        if (!progress.resumed) await this.log('step', elf, task, `${elf.name}: "${step.say}"`, { reference: step.secret });
+        if (!progress.resumed) await this.log('step', elf, task, `${elf.name}: "${step.say}"`, { reference: step.secret, feature: step.secret ? 'Secret references' : undefined });
         progress.resumed = false;
         const outcome = await this.perform(progress, step);
         if (outcome === 'waiting') { this.paused.set(task.id, progress); return; }
@@ -138,8 +139,8 @@ export class Santa {
         if (!(error instanceof AccessDenied)) throw error;
         await this.refuse(elf, task, step.secret, `${this.options.secrets.name} said no`); return 'skipped';
       }
-      await this.log('granted', elf, task, `${elf.name} opened ${label(step.secret)} with the team's own key.`, { reference: step.secret });
-      await this.log('step', elf, task, tool(elf));
+      await this.log('granted', elf, task, `${elf.name}'s own login opened ${label(step.secret)}.`, { reference: step.secret, feature: 'Service accounts' });
+      await this.log('step', elf, task, `${tool(elf)} The key went straight into the tool, never to ${elf.name}.`, { feature: 'op run' });
       return 'ok';
     }
 
@@ -148,32 +149,32 @@ export class Santa {
     if (borrow) {
       await this.options.secrets.read(SANTA, step.secret); // Santa's key, used once, for this one step.
       borrow.status = 'used';
-      await this.log('borrow-used', elf, task, `${elf.name} used ${label(step.secret)} once, with Santa's key. The permission is now gone.`, { reference: step.secret, borrowId: borrow.id });
-      await this.log('step', elf, task, tool(elf));
+      await this.log('borrow-used', elf, task, `${elf.name} used the one-time share of ${label(step.secret)}. It is gone now.`, { reference: step.secret, borrowId: borrow.id, feature: 'Item sharing' });
+      await this.log('step', elf, task, tool(elf), { feature: 'op run' });
       return 'ok';
     }
 
     if (step.askFirst) {
       const request: Borrow = { id: randomUUID(), elfId: elf.id, taskId: task.id, reference: step.secret, reason: step.say, status: 'pending', createdAt: new Date().toISOString(), decidedAt: null };
       this.borrows.push(request);
-      await this.log('borrow-requested', elf, task, `${elf.name} asked Santa to use ${label(step.secret)} once.`, { reference: step.secret, borrowId: request.id });
+      await this.log('borrow-requested', elf, task, `${elf.name} asked Santa to use ${label(step.secret)} once.`, { reference: step.secret, borrowId: request.id, feature: 'Item sharing' });
       return 'waiting';
     }
 
-    await this.refuse(elf, task, step.secret, `it belongs to ${parts.vault}`);
+    await this.refuse(elf, task, step.secret, `${elf.name}'s login can't open the ${parts.vault} vault`);
     return 'skipped';
   }
 
   private async refuse(elf: Elf, task: Task, reference: string, why: string) {
     const team = parseReference(reference)?.vault ?? 'another team';
-    await this.log('refused', elf, task, `The ${label(reference)} vault stayed shut for ${elf.name}: ${why}.`, { reference });
+    await this.log('refused', elf, task, `${label(reference)} stayed locked: ${why}.`, { reference, feature: 'Vaults' });
     const line = REPRIMANDS[this.reprimands++ % REPRIMANDS.length].replaceAll('{elf}', elf.name).replaceAll('{team}', team);
     await this.log('reprimand', elf, task, line, { reference });
   }
 
-  private async log(kind: EventKind, elf: Elf | null, task: Task | null, text: string, extra: { reference?: string; borrowId?: string } = {}) {
+  private async log(kind: EventKind, elf: Elf | null, task: Task | null, text: string, extra: { reference?: string; borrowId?: string; feature?: OnePasswordFeature } = {}) {
     const event: WorkshopEvent = { id: this.events.length + 1, at: new Date().toISOString(), kind, elfId: elf?.id ?? null, taskId: task?.id ?? null, text, ...extra };
-    if (extra.reference === undefined) delete event.reference;
+    for (const key of ['reference', 'borrowId', 'feature'] as const) if (event[key] === undefined) delete event[key];
     this.events.push(event);
     if (this.options.logFile) {
       await mkdir(dirname(this.options.logFile), { recursive: true });
