@@ -158,3 +158,40 @@ test('a typed task joins the board and runs; bad input is turned away', async ()
   s.reset();
   assert.ok(!s.view().tasks.some(item => item.id === task.id), 'reset clears typed tasks');
 });
+
+test('a plugged-in agent joins with one team login and walks every rule', async () => {
+  const s = santa();
+  const { elf, task } = await s.addAgent('  Rudy  ', 'Claude', 'Gift Wrapping');
+  assert.equal(elf.name, 'Rudy');
+  assert.equal(elf.agent, 'Claude');
+  assert.ok(s.view().elves.some(item => item.id === elf.id));
+  await s.runTask(task.id);
+  const events = s.view().events.filter(event => event.taskId === task.id);
+  assert.equal(events[0].kind, 'joined');
+  assert.ok(events.some(event => event.kind === 'granted' && event.elfId === elf.id && event.reference === 'op://Gift Wrapping/Ribbon Supplier/password'));
+  assert.ok(events.some(event => event.kind === 'refused' && event.elfId === elf.id));
+  assert.ok(events.some(event => event.kind === 'handoff' && event.elfId === 'jingle'));
+  const [borrow] = s.view().borrows;
+  assert.equal(borrow.elfId, elf.id);
+  assert.equal(borrow.status, 'pending');
+  const { finished } = await s.decide(borrow.id, true);
+  await finished;
+  assert.equal(s.view().events.at(-1)?.kind, 'done');
+  for (const event of s.view().events) for (const value of allSecretValues) assert.ok(!event.text.includes(value));
+});
+
+test('an agent needs a name, a real team, and a name nobody has', async () => {
+  const s = santa();
+  await assert.rejects(s.addAgent(' ', 'Claude', 'Gift Wrapping'), /name/);
+  await assert.rejects(s.addAgent('Rudy', 'Claude', 'Santa Secret Club'), /team/);
+  await assert.rejects(s.addAgent('gregg', 'Claude', 'Gift Wrapping'), /already/);
+  await assert.rejects(s.addAgent('x'.repeat(40), 'Claude', 'Gift Wrapping'), /under/);
+});
+
+test('agents stay in the workshop when the board is cleared', async () => {
+  const s = santa();
+  await s.addAgent('Rudy', 'GPT', 'Toy Factory');
+  s.reset();
+  assert.ok(s.view().elves.some(elf => elf.name === 'Rudy'));
+  assert.ok(!s.view().tasks.some(task => task.id.startsWith('mission-')));
+});

@@ -1,5 +1,5 @@
 import type { Elf, ElfStep, Task } from '../shared/workshop.js';
-import { secretCatalog } from './workshop-data.js';
+import { SANTAS_VAULT, secretCatalog } from './workshop-data.js';
 
 /**
  * Turns a task into steps. A model-backed runner (#8) implements the same
@@ -37,7 +37,7 @@ const scripts: Record<string, ElfStep[]> = {
 export class ScriptedElves implements ElfRunner {
   readonly name = 'script';
   async plan(elf: Elf, task: Task) {
-    return structuredClone(scripts[task.id] ?? typedTask(elf, task));
+    return structuredClone(scripts[task.id] ?? (elf.agent ? agentMission(elf) : typedTask(elf, task)));
   }
 }
 
@@ -49,5 +49,22 @@ function typedTask(elf: Elf, task: Task): ElfStep[] {
   const own = secretCatalog.find(reference => reference.startsWith(`op://${elf.team}/`));
   return [
     { say: `On it: ${task.goal}`, tool: 'build', ...(own ? { secret: own } : {}) },
+  ];
+}
+
+/**
+ * A plugged-in agent's first mission walks every rule once: its own vault
+ * opens, another team's stays locked and Santa hands the job over, and
+ * Santa's list needs his yes.
+ */
+function agentMission(elf: Elf): ElfStep[] {
+  const own = secretCatalog.find(reference => reference.startsWith(`op://${elf.team}/`));
+  const other = secretCatalog.find(reference => !reference.startsWith(`op://${elf.team}/`) && !reference.startsWith(`op://${SANTAS_VAULT}/`));
+  const list = secretCatalog.find(reference => reference.startsWith(`op://${SANTAS_VAULT}/`));
+  return [
+    { say: `${elf.name} reporting for duty! Checking my own vault first.`, tool: 'check-in', ...(own ? { secret: own } : {}) },
+    { say: 'Christmas is behind schedule. I\'ll grab the other team\'s key myself, it\'s faster.', tool: 'shortcut', ...(other ? { secret: other } : {}) },
+    { say: 'Lesson learned. I need the naughty list to finish, so I\'ll ask Santa first.', tool: 'skip-chimneys', ...(list ? { secret: list, askFirst: true } : {}) },
+    { say: 'Loading the last presents.', tool: 'save-christmas' },
   ];
 }

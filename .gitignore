@@ -8,3 +8,8 @@ dist/
 
 # Santa's event log and borrow records, written at run time.
 .santa/
+
+# Vercel's link to the hosted project, and local env files.
+.vercel/
+.env*
+!.env.example

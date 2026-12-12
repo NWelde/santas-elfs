@@ -1,14 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { OnePasswordFeature, WorkshopEvent, WorkshopView } from '../shared/workshop';
 import { MAX_TASK_TITLE, ONE_PASSWORD_FEATURES } from '../shared/workshop';
+import { AddAgent } from './AddAgent';
 import { GraphCanvas, type GraphNode } from './GraphCanvas';
+import { workshopApi, type AgentForm } from './workshopApi';
 import { scores } from './workshopEffects';
 import { useWorkshopSound } from './useWorkshopSound';
 
 const KIND_ICON: Record<WorkshopEvent['kind'], string> = {
   posted: '📌', assigned: '📜', step: '🔨', granted: '🔑', refused: '🔒', reprimand: '🎅', handoff: '🔀',
   'borrow-requested': '🙋', 'borrow-approved': '🎁', 'borrow-denied': '🚫', 'borrow-used': '🎟️',
-  done: '🎄', failed: '⚠️',
+  joined: '🤖', done: '🎄', failed: '⚠️',
 };
 
 // Snowflakes are decoration only: fixed positions so the page never reflows.
@@ -21,6 +23,7 @@ export function App() {
   const [view, setView] = useState<WorkshopView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
 
   const { enabled, failed, toggle, play } = useWorkshopSound();
   const latestRequest = useRef(0);
@@ -28,42 +31,45 @@ export function App() {
   async function load() {
     const request = ++latestRequest.current;
     try {
-      const response = await fetch('/api/v1/workshop');
-      if (!response.ok) throw new Error();
-      const snapshot = await response.json();
+      const snapshot = await workshopApi.view();
       if (request !== latestRequest.current) return;
       setView(snapshot);
       setError(null);
-    } catch {
-      if (request === latestRequest.current) setError('Santa is not answering. Start the workshop with npm run dev.');
+    } catch (problem) {
+      if (request === latestRequest.current) setError(problem instanceof Error ? problem.message : 'Santa is not answering.');
     }
   }
 
   useEffect(() => {
     void load();
-    const feed = new EventSource('/api/v1/events');
-    feed.onmessage = message => {
-      play(JSON.parse(message.data));
+    return workshopApi.subscribe(event => {
+      play(event);
       void load();
-    };
-    feed.onerror = () => setError('Lost the live feed. Retrying...');
-    feed.onopen = () => { void load(); };
-    return () => feed.close();
+    }, message => {
+      if (message) setError(message);
+      else void load();
+    });
   }, [play]);
 
-  async function post(path: string, body?: unknown) {
-    const response = await fetch(path, body === undefined ? { method: 'POST' } : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
-    if (!response.ok) setError((await response.json().catch(() => ({}))).error ?? 'Santa said no.');
-    else void load();
-    return response.ok;
+  /** Runs one action; Santa's "no" shows on screen. */
+  async function act(action: () => Promise<void>) {
+    try {
+      await action();
+      void load();
+      return true;
+    } catch (problem) {
+      setError(problem instanceof Error ? problem.message : 'Santa said no.');
+      return false;
+    }
   }
+  const joinAgent = (form: AgentForm) => act(() => workshopApi.addAgent(form));
 
   const [letterElf, setLetterElf] = useState('gregg');
   const [letter, setLetter] = useState('');
   async function sendLetter(event: React.FormEvent) {
     event.preventDefault();
     if (!letter.trim()) return;
-    if (await post('/api/v1/tasks', { elfId: letterElf, title: letter })) setLetter('');
+    if (await act(() => workshopApi.addTask(letterElf, letter))) setLetter('');
   }
 
   const events = view?.events ?? [];
@@ -75,7 +81,7 @@ export function App() {
   const nodes: GraphNode[] = useMemo(() => (view?.elves ?? []).map(elf => {
     const team = view!.teams.find(item => item.name === elf.team);
     return {
-      id: elf.id, name: elf.name, subtitle: `${team?.emoji ?? ''} ${elf.team} vault`, emoji: scolded === elf.id ? '😳' : elf.emoji,
+      id: elf.id, name: elf.name, subtitle: elf.agent ? `${elf.agent} · ${elf.team}` : `${team?.emoji ?? ''} ${elf.team} vault`, emoji: scolded === elf.id ? '😳' : elf.emoji,
       color: team?.color ?? 'gray', active: latest?.elfId === elf.id, selected: selected === elf.id,
       onSelect: () => setSelected(current => current === elf.id ? null : elf.id),
     };
@@ -107,9 +113,16 @@ export function App() {
           <button className="sound" aria-label="Workshop sound" aria-pressed={enabled} onClick={toggle}>
             {enabled ? '🔊 Sound on' : '🔇 Sound off'}
           </button>
-          <button className="primary start" onClick={() => void post('/api/v1/demo')}>🎅 Start the workshop</button>
+          <button className="agent-cta" onClick={() => setAdding(true)}>🤖 Add your agent</button>
+          <button className="primary start" onClick={() => void act(() => workshopApi.startDemo())}>🎅 Start the workshop</button>
         </div>
       </div>
+      <button className="agent-banner" onClick={() => setAdding(true)}>
+        <span className="agent-banner-emoji" aria-hidden="true">🤖</span>
+        <span><strong>Add your agent to save Christmas</strong><small>Claude, GPT, Gemini, Grok or your own. It joins the workshop and plays by Santa's 1Password rules.</small></span>
+        <span className="agent-banner-go" aria-hidden="true">Plug in →</span>
+      </button>
+      {adding && view && <AddAgent teams={view.teams} onJoin={joinAgent} onClose={() => setAdding(false)} />}
       {failed && <p role="status">Sound unavailable. Click the sound button to retry.</p>}
       <form className="letter" onSubmit={event => void sendLetter(event)}>
         <span className="letter-label">📮 Write to an elf</span>
@@ -144,8 +157,8 @@ export function App() {
               <p><code>{borrow.reference}</code></p>
               <p className="hint">"{borrow.reason}"</p>
               <p className="hint">Yes sends a one-time 1Password share that expires within the hour.</p>
-              <button className="primary" onClick={() => void post(`/api/v1/borrows/${borrow.id}/approve`)}>🎁 Yes, once</button>{' '}
-              <button onClick={() => void post(`/api/v1/borrows/${borrow.id}/deny`)}>No</button>
+              <button className="primary" onClick={() => void act(() => workshopApi.decide(borrow.id, true))}>🎁 Yes, once</button>{' '}
+              <button onClick={() => void act(() => workshopApi.decide(borrow.id, false))}>No</button>
             </div>)}
             {!shown.length && <p className="hint">The workshop is quiet. Press "Start the workshop".</p>}
             {shown.map(event => <div key={event.id} className={`log-line ${event.kind}`}>

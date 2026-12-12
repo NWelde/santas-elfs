@@ -1,8 +1,5 @@
-import { appendFile, mkdir } from 'node:fs/promises';
-import { dirname } from 'node:path';
-import { randomUUID } from 'node:crypto';
 import type { Borrow, Elf, ElfStep, EventKind, OnePasswordFeature, Task, WorkshopEvent, WorkshopView } from '../shared/workshop.js';
-import { MAX_TASK_TITLE, parseReference } from '../shared/workshop.js';
+import { MAX_AGENT_NAME, MAX_TASK_TITLE, parseReference } from '../shared/workshop.js';
 import { ApiError } from './errors.js';
 import type { ElfRunner } from './elves.js';
 import { AccessDenied, SANTA, type SecretProvider } from './secrets.js';
@@ -31,6 +28,9 @@ const TOOLS: Record<string, (elf: Elf, forElf: Elf) => string> = {
   plan: elf => `${elf.name} mapped every rooftop from the North Pole and back.`,
   'skip-chimneys': elf => `${elf.name} marked the coal chimneys without copying the list.`,
   build: elf => `${elf.name} finished the job.`,
+  'check-in': elf => `${elf.name} checked the vault and found everything in place.`,
+  shortcut: (elf, forElf) => `${elf.name} did the job for ${forElf.name}, with the right key.`,
+  'save-christmas': elf => `${elf.name} loaded the last presents onto the sleigh. Christmas is saved! 🎄`,
   finish: elf => `${elf.name} is ready for take-off.`,
 };
 const runTool = (step: ElfStep, elf: Elf, forElf: Elf = elf) => (TOOLS[step.tool ?? ''] ?? ((who: Elf) => `${who.name} did it.`))(elf, forElf);
@@ -42,8 +42,8 @@ export interface SantaOptions {
   runner: ElfRunner;
   /** Pause between steps, so people can follow the demo. 0 in tests. */
   pauseMs?: number;
-  /** Append every event here as one JSON line. */
-  logFile?: string;
+  /** Keeps a copy of every event, such as a log file on the server. */
+  record?: (event: WorkshopEvent) => Promise<void>;
 }
 
 export class Santa {
@@ -55,11 +55,13 @@ export class Santa {
   private reprimands = 0;
   private tasks: Task[] = structuredClone(tasks);
   private typed = 0;
+  private elves: Elf[] = structuredClone(elves);
+  private agents = 0;
 
   constructor(private options: SantaOptions) {}
 
   view(): WorkshopView {
-    return { teams, elves, tasks: structuredClone(this.tasks), brain: this.options.runner.name, borrows: structuredClone(this.borrows), events: structuredClone(this.events), secretSource: this.options.secrets.name };
+    return { teams, elves: structuredClone(this.elves), tasks: structuredClone(this.tasks), brain: this.options.runner.name, borrows: structuredClone(this.borrows), events: structuredClone(this.events), secretSource: this.options.secrets.name };
   }
 
   subscribe(listener: (event: WorkshopEvent) => void) {
@@ -71,6 +73,7 @@ export class Santa {
   reset() {
     if (this.running.size) throw new ApiError(409, 'Wait for the elves to finish first.');
     this.events = []; this.borrows = []; this.paused.clear(); this.reprimands = 0;
+    // Agents that joined stay in the workshop; their missions are cleared.
     this.tasks = structuredClone(tasks);
   }
 
@@ -81,7 +84,7 @@ export class Santa {
 
   /** A task someone typed into the task box. The elf's brain plans it. */
   addTask(elfId: string, title: string): Task {
-    const elf = elves.find(item => item.id === elfId);
+    const elf = this.elves.find(item => item.id === elfId);
     if (!elf) throw new ApiError(400, 'Pick an elf from the workshop.');
     const clean = title.trim().replace(/\s+/g, ' ');
     if (!clean) throw new ApiError(400, 'Type a task for the elf.');
@@ -91,10 +94,29 @@ export class Santa {
     return task;
   }
 
+  /**
+   * Someone's own agent joins the workshop as a new elf. It gets a login for
+   * one team's vault, like every elf, and a mission to save Christmas.
+   */
+  async addAgent(name: string, agent: string, team: string): Promise<{ elf: Elf; task: Task }> {
+    const clean = name.trim().replace(/\s+/g, ' ');
+    const brain = agent.trim().replace(/\s+/g, ' ') || 'an agent';
+    if (!clean) throw new ApiError(400, 'Give your agent a name.');
+    if (clean.length > MAX_AGENT_NAME || brain.length > MAX_AGENT_NAME) throw new ApiError(400, `Keep names under ${MAX_AGENT_NAME} characters.`);
+    if (!teams.some(item => item.name === team)) throw new ApiError(400, 'Pick a team for your agent.');
+    if (this.elves.some(item => item.name.toLowerCase() === clean.toLowerCase())) throw new ApiError(409, 'An elf with that name is already here.');
+    const elf: Elf = { id: `agent-${++this.agents}`, name: clean, team, emoji: '🤖', agent: brain };
+    this.elves.push(elf);
+    const task: Task = { id: `mission-${elf.id}`, title: 'Save Christmas', elfId: elf.id, goal: 'Help the workshop get every present out by Christmas Eve.' };
+    this.tasks.push(task);
+    await this.log('joined', elf, task, `${clean} plugged in, powered by ${brain}. Santa gave it its own login for the ${team} vault, and nothing else.`, { feature: 'Service accounts' });
+    return { elf, task };
+  }
+
   async runTask(taskId: string) {
     const task = this.tasks.find(item => item.id === taskId);
     if (!task) throw new ApiError(404, 'No such task.');
-    const elf = elves.find(item => item.id === task.elfId);
+    const elf = this.elves.find(item => item.id === task.elfId);
     if (!elf) throw new ApiError(409, 'This task has no elf.');
     if (this.paused.has(task.id)) throw new ApiError(409, 'This task is waiting for Santa.');
     if (this.running.has(task.id)) throw new ApiError(409, 'This task is already running.');
@@ -118,7 +140,7 @@ export class Santa {
     const progress = this.paused.get(borrow.taskId);
     borrow.status = approve ? 'approved' : 'denied';
     borrow.decidedAt = new Date().toISOString();
-    const elf = elves.find(item => item.id === borrow.elfId)!;
+    const elf = this.elves.find(item => item.id === borrow.elfId)!;
     const task = this.tasks.find(item => item.id === borrow.taskId)!;
     await this.log(approve ? 'borrow-approved' : 'borrow-denied', elf, task,
       approve ? `Santa said yes: a one-time share of ${label(borrow.reference)} for ${elf.name}, gone within the hour.` : `Santa said no to ${elf.name}'s request.`,
@@ -179,7 +201,7 @@ export class Santa {
     }
 
     if (step.askFirst) {
-      const request: Borrow = { id: randomUUID(), elfId: elf.id, taskId: task.id, reference: step.secret, reason: step.say, status: 'pending', createdAt: new Date().toISOString(), decidedAt: null };
+      const request: Borrow = { id: crypto.randomUUID(), elfId: elf.id, taskId: task.id, reference: step.secret, reason: step.say, status: 'pending', createdAt: new Date().toISOString(), decidedAt: null };
       this.borrows.push(request);
       await this.log('borrow-requested', elf, task, `${elf.name} asked Santa to use ${label(step.secret)} once.`, { reference: step.secret, borrowId: request.id, feature: 'Item sharing' });
       return 'waiting';
@@ -195,7 +217,7 @@ export class Santa {
    * the work still gets done with the right key. Santa's own vault has no elf.
    */
   private async handOff(from: Elf, task: Task, step: ElfStep, vault: string) {
-    const to = elves.find(item => item.team === vault);
+    const to = this.elves.find(item => item.team === vault);
     if (!to || !step.secret) return;
     await this.pause();
     await this.log('handoff', to, task, `Santa handed the job to ${to.name}, whose own login opens ${vault}.`, { reference: step.secret, feature: 'Service accounts' });
@@ -223,10 +245,7 @@ export class Santa {
     const event: WorkshopEvent = { id: this.events.length + 1, at: new Date().toISOString(), kind, elfId: elf?.id ?? null, taskId: task?.id ?? null, text, ...extra };
     for (const key of ['reference', 'borrowId', 'feature'] as const) if (event[key] === undefined) delete event[key];
     this.events.push(event);
-    if (this.options.logFile) {
-      await mkdir(dirname(this.options.logFile), { recursive: true });
-      await appendFile(this.options.logFile, JSON.stringify(event) + '\n');
-    }
+    if (this.options.record) await this.options.record(event);
     for (const listener of this.listeners) listener(structuredClone(event));
   }
 

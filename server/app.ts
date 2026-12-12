@@ -59,6 +59,15 @@ export function createApp(santa: Santa) {
     response.status(202).json(task);
   });
 
+  // Someone's own agent joins as a new elf and starts its mission.
+  app.post('/api/v1/agents', async (request, response) => {
+    const { name, agent, team } = (request.body ?? {}) as { name?: unknown; agent?: unknown; team?: unknown };
+    if (typeof name !== 'string' || typeof agent !== 'string' || typeof team !== 'string') throw new ApiError(400, 'Send a name, what powers the agent, and a team.');
+    const joined = await santa.addAgent(name, agent, team);
+    void santa.runTask(joined.task.id).catch(error => console.error('Mission stopped:', error));
+    response.status(202).json(joined);
+  });
+
   app.post('/api/v1/tasks/:taskId/run', (request, response) => {
     void santa.runTask(request.params.taskId).catch(error => console.error('Task stopped:', error));
     response.status(202).json({ started: true });

@@ -1,0 +1,1 @@
+santas-elfs now has a public website, and anyone can plug in their own agent to help save Christmas. The agent joins as a new elf with its own login for one team's vault, and Santa's rules apply to it like every other elf.

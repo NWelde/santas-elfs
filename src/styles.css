@@ -268,3 +268,25 @@ main { max-width: none; padding: 18px 28px 12px; }
 .brain-pill { margin-left: auto; }
 .brain-pill + .op-pill { margin-left: 8px; }
 @media (max-width: 760px) { .letter { flex-wrap: wrap; } .letter input { flex-basis: 100%; } }
+
+/* Add your agent: the way in for anyone's own agent. */
+.workspace-actions .agent-cta { border-radius: 999px; background: var(--holly); color: white; border-color: var(--holly); font-weight: 700; }
+.agent-banner { display: flex; align-items: center; gap: 14px; width: 100%; margin: -8px 0 14px; padding: 12px 18px; text-align: left; cursor: pointer; color: white; border: 0; border-radius: 16px; background: linear-gradient(100deg, #1d5c3a, #2f7d4f 55%, #c0262d); box-shadow: 0 6px 18px #1d5c3a33; }
+.agent-banner:hover { filter: brightness(1.06); }
+.agent-banner strong { display: block; font-family: "Mountains of Christmas", "Comic Sans MS", cursive; font-size: 24px; }
+.agent-banner small { display: block; opacity: .9; font-size: 13px; }
+.agent-banner-emoji { font-size: 34px; }
+.agent-banner-go { margin-left: auto; padding: 8px 14px; border-radius: 999px; background: var(--gold); color: var(--ink); font-weight: 800; white-space: nowrap; }
+.agent-backdrop { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 16px; background: #1b140dcc; }
+.agent-dialog { position: relative; width: min(640px, 100%); max-height: calc(100dvh - 32px); overflow: auto; padding: 22px 24px; border: 3px solid var(--holly); border-radius: 18px; background: var(--cream); }
+.agent-dialog h2 { margin: 0 0 6px; font-family: "Mountains of Christmas", "Comic Sans MS", cursive; font-size: 28px; color: var(--holly); }
+.agent-close { position: absolute; top: 10px; right: 12px; border: 0; background: none; font-size: 26px; cursor: pointer; color: var(--ink); }
+.agent-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin: 14px 0; }
+.agent-fields label { display: grid; gap: 4px; font-size: 13px; font-weight: 700; color: var(--holly); }
+.agent-fields input, .agent-fields select { font: inherit; font-size: 14px; font-weight: 400; padding: 8px 10px; border: 1px solid #e2d6c2; border-radius: 10px; background: #fff; }
+.agent-prompt { border: 1px dashed #c8102e66; border-radius: 12px; background: #fff; }
+.agent-prompt-head { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; border-bottom: 1px dashed #c8102e33; font-size: 13px; }
+.agent-prompt pre { margin: 0; padding: 10px 12px; max-height: 200px; overflow: auto; white-space: pre-wrap; font-size: 12.5px; line-height: 1.45; }
+.agent-join { width: 100%; margin-top: 14px; padding: 12px; font-size: 16px; }
+.agent-join:disabled { opacity: .5; cursor: not-allowed; }
+@media (max-width: 760px) { .agent-banner-go { display: none; } }
