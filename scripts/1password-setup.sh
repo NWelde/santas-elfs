@@ -41,6 +41,7 @@ ensure_vault "Toy Factory"           "santas-elfs demo: Toy Factory team. Fake v
 ensure_vault "Gift Wrapping"         "santas-elfs demo: Gift Wrapping team. Fake values only."
 ensure_vault "Sleigh Logistics"      "santas-elfs demo: Sleigh Logistics team. Fake values only."
 ensure_vault "Naughty and Nice List" "santas-elfs demo: Santa only. No elf may read this."
+ensure_vault "North Pole Board"      "santas-elfs demo: Santa's task board. Santa writes it, no elf reads it."
 ensure_vault "Elf Tokens"            "santas-elfs demo: each elf's service account token. People only."
 
 if ! has_item "Toy Factory" "Parts Supplier"; then
@@ -66,25 +67,39 @@ if ! has_item "Naughty and Nice List" "The List"; then
   echo "item created: Naughty and Nice List / The List"
 fi
 
-# name, team vault
-ensure_elf() {
-  if has_item "Elf Tokens" "$1"; then
-    echo "elf exists: $1"
+# name, note, then one or more "vault:permissions" grants.
+# A service account's vault access is fixed when it is made, so get it right here.
+ensure_account() {
+  local name="$1" note="$2"; shift 2
+  if has_item "Elf Tokens" "$name"; then
+    echo "service account exists: $name"
     return
   fi
+  local grants=() g
+  for g in "$@"; do grants+=(--vault "$g"); done
   local token
   # The token passes through a command argument for a moment. That is fine on
   # a one-person laptop; it is never echoed, logged or written to a file.
-  token="$(op service-account create "$1" --vault "$2:read_items" --raw)"
-  op item create --vault "Elf Tokens" --category "API Credential" --title "$1" \
-    "credential=$token" "notesPlain=Service account for $1. Reads only the $2 vault." >/dev/null
+  # If saving fails after the account is made, the token is lost: delete that
+  # service account in the 1Password web app before running this again, or a
+  # rerun makes a second one with the same name.
+  token="$(op service-account create "$name" "${grants[@]}" --raw)"
+  op item create --vault "Elf Tokens" --category "API Credential" --title "$name" \
+    "credential=$token" "notesPlain=$note" >/dev/null
   token=""
-  echo "elf created: $1 (reads $2), token saved in Elf Tokens"
+  echo "service account created: $name, token saved in Elf Tokens"
 }
 
-ensure_elf "Toy Maker Elf" "Toy Factory"
-ensure_elf "Wrapping Elf"  "Gift Wrapping"
-ensure_elf "Sleigh Elf"    "Sleigh Logistics"
+# Story names: Jingle is the Toy Maker Elf, Gregg is the Wrapping Elf,
+# Sprocket is the Sleigh Elf. The 1Password names stay as first made.
+ensure_account "Toy Maker Elf" "Jingle. Reads only the Toy Factory vault." "Toy Factory:read_items"
+ensure_account "Wrapping Elf"  "Gregg. Reads only the Gift Wrapping vault." "Gift Wrapping:read_items"
+ensure_account "Sleigh Elf"    "Sprocket. Reads only the Sleigh Logistics vault." "Sleigh Logistics:read_items"
+
+SANTA_RIGHTS="read_items,write_items,share_items"
+ensure_account "Santa" "Santa. Reads, writes and shares every workshop vault and the North Pole Board." \
+  "Toy Factory:$SANTA_RIGHTS" "Gift Wrapping:$SANTA_RIGHTS" "Sleigh Logistics:$SANTA_RIGHTS" \
+  "Naughty and Nice List:$SANTA_RIGHTS" "North Pole Board:$SANTA_RIGHTS"
 
 echo
 echo "Done. Next: scripts/1password-check.sh (see docs/knowledge/1password.md)."

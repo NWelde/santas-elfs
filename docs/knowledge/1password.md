@@ -17,16 +17,33 @@ is the heart of the demo. Every secret in these vaults is fake.
 
 ## Vaults and who can read them
 
-| Vault | What it holds | Who can read it |
+| Vault | What it holds | Who can open it |
 |---|---|---|
-| Toy Factory | Fake parts supplier login | Toy Maker Elf |
-| Gift Wrapping | Fake ribbon supplier login | Wrapping Elf |
-| Sleigh Logistics | Fake route planner key | Sleigh Elf |
-| Naughty and Nice List | Santa's private list | No elf. People only. |
-| Elf Tokens | Each elf's service account token | People only |
+| Toy Factory | Fake parts supplier login | Jingle, Santa |
+| Gift Wrapping | Fake ribbon supplier login | Gregg, Santa |
+| Sleigh Logistics | Fake route planner key | Sprocket, Santa |
+| Naughty and Nice List | Santa's private list | Santa only |
+| North Pole Board | Santa's task board | Santa only |
+| Elf Tokens | Every service account's token | People only |
+
+Elves can only read their own vault. Santa can read, write and share items in
+every vault except Elf Tokens. He shares an item once when he approves a
+borrow, and he writes tasks to the North Pole Board.
 
 A service account can only be given vaults when it is created. To change what
 an elf can read, make a new service account and retire the old one.
+
+## Elves in the story and in 1Password
+
+The service accounts were made before the story named the elves. The
+1Password names stay; the story names are in each token item's note.
+
+| Story name | Team | Service account and token item |
+|---|---|---|
+| Jingle | Toy Factory | Toy Maker Elf |
+| Gregg | Gift Wrapping | Wrapping Elf |
+| Sprocket | Sleigh Logistics | Sleigh Elf |
+| Santa | All of them | Santa |
 
 ## The secrets
 
@@ -54,14 +71,21 @@ export OP_SERVICE_ACCOUNT_TOKEN="$(op read 'op://Elf Tokens/Wrapping Elf/credent
 
 1. Install the 1Password CLI, version 2.18 or later
    (https://developer.1password.com/docs/cli/get-started).
-2. Sign in to the santas-elfs account as a person, so you can read the Elf
-   Tokens vault.
-3. Load the Wrapping Elf's token as shown above.
-4. Run `scripts/1password-check.sh`.
+2. Sign in to the santas-elfs account as a person, with `eval $(op signin)`,
+   so you can read the Elf Tokens vault.
+3. In the same shell, run the check with Gregg's (the Wrapping Elf's) token:
 
-The script reads the Wrapping Elf's own secret, then tries the Naughty and
-Nice List. It passes when the first read works and the second is refused.
-Point it at other secrets with `OWN_SECRET` and `OTHER_SECRET`.
+```bash
+OP_SERVICE_ACCOUNT_TOKEN="$(op read 'op://Elf Tokens/Wrapping Elf/credential')" \
+  bash scripts/1password-check.sh
+```
+
+The script reads Gregg's own secret. Then it confirms, as you, that the
+Naughty and Nice List really exists. Then it tries to read the list as Gregg.
+It prints PASS only when the first read works and the last one fails with
+1Password's refusal. Any other failure, such as a typo, an expired token or no
+network, prints FAIL. Point it at other secrets with `OWN_SECRET` and
+`OTHER_SECRET`.
 
 ## What a run looks like
 
@@ -95,7 +119,11 @@ as a refusal, not as a typo.
   `op://` references. Issue #7 builds Santa's secret provider on it.
 - `scripts/1password-setup.sh` builds everything above. An owner or admin
   runs it, signed in as a person. It generates the fake values at run time,
-  saves each elf's token in Elf Tokens without printing it, and skips what
-  already exists, so it is safe to run twice.
+  saves each token in Elf Tokens without printing it, and skips what already
+  exists, so it is safe to run twice. One gap: if a service account is made
+  but saving its token fails, delete that service account in the web app
+  before rerunning, or the rerun makes a second one.
+- Not done yet: the `santa-elf` Environment with the Grok key, for #8. It
+  needs a Grok key, and Environments are set up in the 1Password app.
 - Service accounts are created with `op service-account create <name>
   --vault "<vault>:read_items"`. Vault access cannot be changed afterwards.
