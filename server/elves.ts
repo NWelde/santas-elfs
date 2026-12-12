@@ -9,24 +9,25 @@ export interface ElfRunner {
 }
 
 /**
- * The scripted elves used for the demo and the tests. Greg is the curious
- * one: on the way to the paint, he peeks at Gift Wrapping's secret theme.
- * Sprocket needs the same theme, but asks Santa first.
+ * The scripted elves used for the live demo and the tests, following the
+ * film. Gregg wraps one test present, then tries to dispatch it himself with
+ * Sleigh Logistics' route planner. 1Password refuses, and Santa hands the
+ * dispatch to Sprocket, who owns that key. Sprocket asks first before he
+ * looks at Santa's list.
  */
 const scripts: Record<string, ElfStep[]> = {
   'build-trains': [
-    { say: 'Ordering red and green paint.', tool: 'order-supplies', secret: 'op://Toy Factory/Paint Supplier/api key' },
-    { say: 'Ooh, what\'s the wrapping theme this year? Just a tiny peek...', tool: 'peek', secret: 'op://Gift Wrapping/Wrapping Theme/theme' },
+    { say: 'Ordering wheels and whistles.', tool: 'order-supplies', secret: 'op://Toy Factory/Parts Supplier/password' },
     { say: 'Building 40 toy trains.', tool: 'build' },
   ],
-  'wrap-gifts': [
-    { say: 'Ordering ribbon for the trains.', tool: 'order-supplies', secret: 'op://Gift Wrapping/Ribbon Supplier/api key' },
-    { say: 'Wrapping every train in this year\'s theme.', tool: 'wrap', secret: 'op://Gift Wrapping/Wrapping Theme/theme' },
+  'test-present': [
+    { say: 'Wrapping one test present. Just one!', tool: 'wrap', secret: 'op://Gift Wrapping/Ribbon Supplier/password' },
+    { say: 'I\'ll just book the sleigh myself. How hard can it be?', tool: 'dispatch', secret: 'op://Sleigh Logistics/Route Planner/credential' },
   ],
   'plan-route': [
-    { say: 'Checking tonight\'s weather.', tool: 'check-weather', secret: 'op://Sleigh Logistics/Weather Service/api key' },
-    { say: 'I need the wrapping theme to label the sacks. Asking Santa first.', tool: 'label-sacks', secret: 'op://Gift Wrapping/Wrapping Theme/theme', askFirst: true },
-    { say: 'Planning the route around the storm.', tool: 'plan' },
+    { say: 'Plotting the Christmas Eve route.', tool: 'plan', secret: 'op://Sleigh Logistics/Route Planner/credential' },
+    { say: 'Which chimneys get coal? I need Santa\'s list for that, so I\'ll ask first.', tool: 'skip-chimneys', secret: 'op://Naughty and Nice List/The List/notesPlain', askFirst: true },
+    { say: 'Route locked in. Ready for take-off!', tool: 'finish' },
   ],
 };
 

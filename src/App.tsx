@@ -4,7 +4,7 @@ import { ONE_PASSWORD_FEATURES } from '../shared/workshop';
 import { GraphCanvas, type GraphNode } from './GraphCanvas';
 
 const KIND_ICON: Record<WorkshopEvent['kind'], string> = {
-  posted: '📌', assigned: '📜', step: '🔨', granted: '🔑', refused: '🔒', reprimand: '🎅',
+  posted: '📌', assigned: '📜', step: '🔨', granted: '🔑', refused: '🔒', reprimand: '🎅', handoff: '🔀',
   'borrow-requested': '🙋', 'borrow-approved': '🎁', 'borrow-denied': '🚫', 'borrow-used': '🎟️',
   done: '🎄', failed: '⚠️',
 };

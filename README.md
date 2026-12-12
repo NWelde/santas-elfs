@@ -2,8 +2,10 @@
 
 Santa coordinates a team of agents, the elves, and 1Password decides what each
 elf may see and use. Elves work together, but an elf only opens its own team's
-vault. When it reaches for another team's secret, the vault stays shut and
-Santa tells it off. When it asks first, Santa can allow one use.
+vault. When Gregg from Gift Wrapping tries to dispatch his test present with
+Sleigh Logistics' key, 1Password keeps it locked, Santa tells him off, and
+hands the job to Sprocket, who owns that key. Exactly one parcel goes out.
+When an elf asks first, Santa can allow one use of a secret.
 
 Built for Santa's Agenthon (1Password and Grok Bot, December 2026), on top of
 the foundation of Coordi. The plan is in `docs/design/santas-elfs-plan.md`.
@@ -17,8 +19,8 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173 and press **Run the workshop**. When Sprocket asks
-to borrow the wrapping theme, answer him in Santa's log.
+Open http://localhost:5173 and press **Start the workshop**. When Sprocket asks
+to borrow Santa's list, answer him in Santa's log.
 
 With no 1Password token set, the workshop runs on fake vaults with obviously
 fake values. See `.env.example` for how 1Password plugs in.

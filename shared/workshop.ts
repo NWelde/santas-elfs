@@ -47,7 +47,7 @@ export const ONE_PASSWORD_FEATURES: { feature: OnePasswordFeature; role: string 
 ];
 
 export type EventKind =
-  | 'posted' | 'assigned' | 'step' | 'granted' | 'refused' | 'reprimand'
+  | 'posted' | 'assigned' | 'step' | 'granted' | 'refused' | 'reprimand' | 'handoff'
   | 'borrow-requested' | 'borrow-approved' | 'borrow-denied' | 'borrow-used'
   | 'done' | 'failed';
 

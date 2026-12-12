@@ -8,26 +8,32 @@ import type { ElfRunner } from './elves.js';
 import { AccessDenied, SANTA, type SecretProvider } from './secrets.js';
 import { elves, tasks, teams } from './workshop-data.js';
 
-// Santa's gentle telling-offs, used in turn so the demo is predictable.
+// Santa's gentle telling-offs, used in turn so the demo is predictable. A
+// tool can have its own line, like the one from the film.
 const REPRIMANDS = [
   'Ho ho NO, {elf}! That vault belongs to {team}. Back to your own workbench, please.',
   '{elf}, my dear elf, curiosity wraps no presents. {team} keeps its own secrets.',
   'Tsk tsk, {elf}. If you need something from {team}, you ask me first. Cocoa later, rules now.',
 ];
+const TOOL_REPRIMANDS: Record<string, string> = {
+  dispatch: 'Ho ho NO, {elf}! One parcel. Not the planet.',
+};
 
 /**
  * A tool runs with the secret and reports only what it did. Its summary goes
- * into the log, so it must never repeat the secret.
+ * into the log, so it must never repeat the secret. `forElf` is the elf the
+ * work is for, when Santa handed it to someone else.
  */
-const TOOLS: Record<string, (elf: Elf) => string> = {
+const TOOLS: Record<string, (elf: Elf, forElf: Elf) => string> = {
   'order-supplies': elf => `${elf.name} placed the order with the supplier.`,
-  peek: elf => `${elf.name} read a secret it should never have seen.`,
-  wrap: elf => `${elf.name} wrapped every present in this year's theme.`,
-  'check-weather': elf => `${elf.name} got tonight's forecast: snow, then clear skies.`,
-  'label-sacks': elf => `${elf.name} labelled the sacks to match the wrapping.`,
+  wrap: elf => `${elf.name} wrapped the present with a perfect bow.`,
+  dispatch: (elf, forElf) => `${elf.name} sent exactly one test parcel. It landed at ${forElf.name}'s cottage. 📦`,
+  plan: elf => `${elf.name} mapped every rooftop from the North Pole and back.`,
+  'skip-chimneys': elf => `${elf.name} marked the coal chimneys without copying the list.`,
   build: elf => `${elf.name} finished the job.`,
-  plan: elf => `${elf.name} finished the plan.`,
+  finish: elf => `${elf.name} is ready for take-off.`,
 };
+const runTool = (step: ElfStep, elf: Elf, forElf: Elf = elf) => (TOOLS[step.tool ?? ''] ?? ((who: Elf) => `${who.name} did it.`))(elf, forElf);
 
 interface Progress { task: Task; elf: Elf; steps: ElfStep[]; next: number; resumed?: boolean }
 
@@ -128,8 +134,7 @@ export class Santa {
   /** The gate. Every secret an elf uses passes through here. */
   private async perform(progress: Progress, step: ElfStep): Promise<'ok' | 'skipped' | 'waiting'> {
     const { elf, task } = progress;
-    const tool = TOOLS[step.tool ?? ''] ?? ((who: Elf) => `${who.name} did it.`);
-    if (!step.secret) { await this.log('step', elf, task, tool(elf)); return 'ok'; }
+    if (!step.secret) { await this.log('step', elf, task, runTool(step, elf)); return 'ok'; }
     const parts = parseReference(step.secret);
     if (!parts) { await this.refuse(elf, task, step.secret, 'that is not a secret reference'); return 'skipped'; }
 
@@ -140,7 +145,7 @@ export class Santa {
         await this.refuse(elf, task, step.secret, `${this.options.secrets.name} said no`); return 'skipped';
       }
       await this.log('granted', elf, task, `${elf.name}'s own login opened ${label(step.secret)}.`, { reference: step.secret, feature: 'Service accounts' });
-      await this.log('step', elf, task, `${tool(elf)} The key went straight into the tool, never to ${elf.name}.`, { feature: 'op run' });
+      await this.log('step', elf, task, `${runTool(step, elf)} The key went straight into the tool, never to ${elf.name}.`, { feature: 'op run' });
       return 'ok';
     }
 
@@ -150,7 +155,7 @@ export class Santa {
       await this.options.secrets.read(SANTA, step.secret); // Santa's key, used once, for this one step.
       borrow.status = 'used';
       await this.log('borrow-used', elf, task, `${elf.name} used the one-time share of ${label(step.secret)}. It is gone now.`, { reference: step.secret, borrowId: borrow.id, feature: 'Item sharing' });
-      await this.log('step', elf, task, tool(elf), { feature: 'op run' });
+      await this.log('step', elf, task, runTool(step, elf), { feature: 'op run' });
       return 'ok';
     }
 
@@ -161,15 +166,38 @@ export class Santa {
       return 'waiting';
     }
 
-    await this.refuse(elf, task, step.secret, `${elf.name}'s login can't open the ${parts.vault} vault`);
+    await this.refuse(elf, task, step.secret, `${elf.name}'s login can't open the ${parts.vault} vault`, step.tool);
+    await this.handOff(elf, task, step, parts.vault);
     return 'skipped';
   }
 
-  private async refuse(elf: Elf, task: Task, reference: string, why: string) {
+  /**
+   * Santa gives a refused job to an elf from the team that owns the vault, so
+   * the work still gets done with the right key. Santa's own vault has no elf.
+   */
+  private async handOff(from: Elf, task: Task, step: ElfStep, vault: string) {
+    const to = elves.find(item => item.team === vault);
+    if (!to || !step.secret) return;
+    await this.pause();
+    await this.log('handoff', to, task, `Santa handed the job to ${to.name}, whose own login opens ${vault}.`, { reference: step.secret, feature: 'Service accounts' });
+    try { await this.options.secrets.read(to, step.secret); }
+    catch (error) {
+      if (!(error instanceof AccessDenied)) throw error;
+      await this.log('refused', to, task, `${label(step.secret)} stayed locked for ${to.name} too.`, { reference: step.secret, feature: 'Vaults' });
+      return;
+    }
+    await this.log('granted', to, task, `${to.name}'s own login opened ${label(step.secret)}.`, { reference: step.secret, feature: 'Service accounts' });
+    await this.log('step', to, task, `${runTool(step, to, from)} The key went straight into the tool, never to ${to.name}.`, { feature: 'op run' });
+    await this.pause(2);
+  }
+
+  private async refuse(elf: Elf, task: Task, reference: string, why: string, tool?: string) {
     const team = parseReference(reference)?.vault ?? 'another team';
     await this.log('refused', elf, task, `${label(reference)} stayed locked: ${why}.`, { reference, feature: 'Vaults' });
-    const line = REPRIMANDS[this.reprimands++ % REPRIMANDS.length].replaceAll('{elf}', elf.name).replaceAll('{team}', team);
+    const template = (tool && TOOL_REPRIMANDS[tool]) ?? REPRIMANDS[this.reprimands++ % REPRIMANDS.length];
+    const line = template.replaceAll('{elf}', elf.name).replaceAll('{team}', team);
     await this.log('reprimand', elf, task, line, { reference });
+    await this.pause(3); // Let the room enjoy Santa's telling-off.
   }
 
   private async log(kind: EventKind, elf: Elf | null, task: Task | null, text: string, extra: { reference?: string; borrowId?: string; feature?: OnePasswordFeature } = {}) {
@@ -183,8 +211,8 @@ export class Santa {
     for (const listener of this.listeners) listener(structuredClone(event));
   }
 
-  private pause() {
-    const ms = this.options.pauseMs ?? 0;
+  private pause(beats = 1) {
+    const ms = (this.options.pauseMs ?? 0) * beats;
     return ms ? new Promise(resolve => setTimeout(resolve, ms)) : Promise.resolve();
   }
 }
