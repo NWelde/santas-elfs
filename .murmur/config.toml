@@ -4,5 +4,5 @@ base_branch = "main"
 tracker = "github-issues"
 naming = "owner-names-per-session"
 never_without_owner = ["merge", "force-push", "production-writes", "paid-provisioning"]
-coordination = "this-machine"
+coordination = "private-github-repo"
 farm = "not-yet"

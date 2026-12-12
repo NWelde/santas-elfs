@@ -11,7 +11,7 @@ A green pipeline is permission to merge, never the decision to merge.
 ## Identity and claims
 
 Your name comes from the owner, per session, never from memory.
-There is no shared claims store yet: one session works on one branch at a time, the branch name is the claim, and a second session on the same branch is a mistake. Add a private coordination repository when two sessions or two machines need to share this repository.
+Claims live in a private coordination repository. Claim a branch there before you create or push it, and release it when the PR merges.
 Never touch a branch another agent has claimed: no push, no rebase, no merge.
 
 ## Where the work is written down
