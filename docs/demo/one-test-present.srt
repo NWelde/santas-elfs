@@ -8,7 +8,7 @@ How quaint!
 
 3
 00:00:06,110 --> 00:00:07,970
-And thisâ€¦ is Gregg Nogg.
+And this… is Gregg Nogg.
 
 4
 00:00:08,000 --> 00:00:09,940
@@ -20,7 +20,7 @@ Send one test present to my house.
 
 6
 00:00:12,670 --> 00:00:16,240
-Greggâ€™s wrapping agent found the password for global logistics.
+Gregg’s wrapping agent found the password for global logistics.
 
 7
 00:00:16,450 --> 00:00:18,580
@@ -44,11 +44,11 @@ It asked nicely.
 
 12
 00:00:31,680 --> 00:00:34,220
-Letâ€™s try that again, with 1Password.
+Let’s try that again, with 1Password.
 
 13
 00:00:36,340 --> 00:00:39,760
-This time, the wrapping agent canâ€™t get the logistics password.
+This time, the wrapping agent can’t get the logistics password.
 
 14
 00:00:40,480 --> 00:00:43,800
