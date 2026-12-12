@@ -13,7 +13,27 @@ asks first before he uses Santa's list, and Santa allows it once. The run uses
 fake vaults, and the video says so. The 1Password tags show which 1Password
 feature each step is built on.
 
-## Pickup Only
+## Pickup Only, extended cut
+
+[Watch the extended film](pickup-only-extended.mp4) · [Download dialogue captions](pickup-only-extended.srt)
+
+| Time | Scene |
+| --- | --- |
+| 0:00 | Sophie asks whether the sleigh story adds up. |
+| 0:17 | Santa visits the data centre, route planner, wrapping line and letter reader. |
+| 0:54 | Gregg joins Gift Wrapping. |
+| 1:09 | Gregg gives his bot access to every vault. |
+| 1:27 | The bot changes the default address for every parcel. |
+| 1:51 | Santa rewinds and gives each team a separate vault. |
+| 2:07 | The app recording shows the denial, the handoff and a one-time approval. |
+| 2:40 | Sophie has a follow-up question. |
+
+The animated tour imagines how Santa uses Codex, Claude Code and Grok.
+The app footage comes from the standalone recording above and uses simulated vaults.
+It includes a brief animated cutaway to the cottage.
+The film uses synthetic voices and includes visible dialogue captions.
+
+## Pickup Only, one-minute cut
 
 [Watch the one-minute film](pickup-only.mp4) · [Download dialogue captions](pickup-only.srt)
 
