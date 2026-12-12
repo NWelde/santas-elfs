@@ -11,11 +11,13 @@ Built for Santa's Agenthon (1Password and Grok Bot, December 2026), on top of
 the foundation of Coordi. The plan is in `docs/design/santas-elfs-plan.md`.
 
 
-**[Watch Pickup Only](docs/demo/pickup-only.mp4)** · A one-minute Christmas short.
-Gregg asked for one test present. His wrapping bot changed the delivery address for Earth.
-The app recording shows how Santa handles the same request with simulated vaults.
+**[Watch Pickup Only, the extended cut](docs/demo/pickup-only-extended.mp4)** (2:50)
 
-[Watch just the app demo](docs/demo/README.md)
+Sophie asks how nine reindeer can deliver everything in one night.
+Santa shows her the data centre. Then Gregg clicks “Select all.”
+
+The [workshop recording](docs/demo/README.md) in the film uses simulated vaults.
+You can also watch the [one-minute cut](docs/demo/pickup-only.mp4).
 
 ## Run it
 
