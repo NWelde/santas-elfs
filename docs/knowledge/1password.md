@@ -81,6 +81,26 @@ First run, 2026-12-12, as the Wrapping Elf:
 simply does not exist. Santa's code must treat "isn't a vault in this account"
 as a refusal, not as a typo.
 
+## Running the app on 1Password
+
+Signed in as a person, start the workshop with the tokens put in place by
+`op run`:
+
+```bash
+op run --env-file=.env.example -- npm run dev
+```
+
+`.env.example` holds only `op://` links to the Elf Tokens vault, one per
+identity: `OP_TOKEN_SANTA`, `OP_TOKEN_JINGLE`, `OP_TOKEN_GREGG` and
+`OP_TOKEN_SPROCKET`. Without Santa's token, or when started without `op run`,
+the app uses the fake vaults. To check the real account without the screen:
+`op run --env-file=.env.example -- npx tsx scripts/onepassword-try.ts`.
+
+When an elf's read fails, the app asks Santa's login to read the same secret.
+If Santa can, the elf was refused, and Santa tells it off. If Santa cannot,
+the reference is wrong or 1Password is unreachable, and the task fails
+instead.
+
 ## Facts worth knowing
 
 - When `OP_SERVICE_ACCOUNT_TOKEN` is set, `op` acts as that service account,
@@ -88,11 +108,15 @@ as a refusal, not as a typo.
 - A service account cannot be given access to a person's Private vault.
 - Service accounts are rate limited per hour. A demo run uses a handful of
   reads, so this is not a concern today.
+- The Node SDK closes a login when its client object is garbage collected.
+  Keep the whole client, not only `client.secrets`, or later reads fail with
+  "invalid client id". This broke Santa's reads once, on 2026-12-12.
 
 ## For engineers
 
 - The Node SDK, `@1password/sdk`, takes the same token and resolves the same
-  `op://` references. Issue #7 builds Santa's secret provider on it.
+  `op://` references. Santa's secret provider, `server/onepassword.ts`, is
+  built on it (#7).
 - `scripts/1password-setup.sh` builds everything above. An owner or admin
   runs it, signed in as a person. It generates the fake values at run time,
   saves each elf's token in Elf Tokens without printing it, and skips what
