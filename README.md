@@ -11,7 +11,11 @@ Built for Santa's Agenthon (1Password and Grok Bot, December 2026), on top of
 the foundation of Coordi. The plan is in `docs/design/santas-elfs-plan.md`.
 
 
-**Demo video:** [docs/demo](docs/demo/README.md), a 33-second recording of the live app.
+**[Watch Pickup Only](docs/demo/pickup-only.mp4)** · A one-minute Christmas short.
+Gregg asked for one test present. His wrapping bot changed the delivery address for Earth.
+The app recording shows how Santa handles the same request with simulated vaults.
+
+[Watch just the app demo](docs/demo/README.md)
 
 ## Run it
 

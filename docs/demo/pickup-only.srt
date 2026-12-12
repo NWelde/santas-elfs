@@ -1,0 +1,99 @@
+1
+00:00:00,150 --> 00:00:01,990
+I wouldn’t say I ruined Christmas.
+
+2
+00:00:02,120 --> 00:00:03,190
+I just made it…
+
+3
+00:00:03,240 --> 00:00:04,390
+Pick up only.
+
+4
+00:00:06,610 --> 00:00:09,270
+Hey, can you send one test present to my house?
+
+5
+00:00:09,390 --> 00:00:10,460
+Absolutely!
+
+6
+00:00:10,460 --> 00:00:13,290
+I’ve made your house the default delivery address.
+
+7
+00:00:13,400 --> 00:00:14,410
+For my order?
+
+8
+00:00:14,650 --> 00:00:15,580
+For Earth.
+
+9
+00:00:20,570 --> 00:00:21,520
+Gregg.
+
+10
+00:00:21,680 --> 00:00:24,620
+Why does a gift-wrapping bot have the keys to my sleigh?
+
+11
+00:00:25,000 --> 00:00:26,630
+Well… it asked nicely.
+
+12
+00:00:26,790 --> 00:00:27,690
+Right.
+
+13
+00:00:27,810 --> 00:00:30,740
+Let’s try that again with 1Password.
+
+14
+00:00:31,320 --> 00:00:32,910
+Can I have the sleigh password?
+
+15
+00:00:33,120 --> 00:00:33,920
+No.
+
+16
+00:00:33,970 --> 00:00:36,000
+How am I supposed to send the present, then?
+
+17
+00:00:36,910 --> 00:00:38,300
+Ask Sprocket.
+
+18
+00:00:38,400 --> 00:00:40,320
+He drives the sleigh.
+
+19
+00:00:40,930 --> 00:00:41,860
+Oh.
+
+20
+00:00:42,100 --> 00:00:44,430
+Now, Sprocket needs the list.
+
+21
+00:00:44,520 --> 00:00:46,990
+I can let him use it once.
+
+22
+00:00:48,350 --> 00:00:50,190
+Uh, while you’ve got that open…
+
+23
+00:00:50,450 --> 00:00:51,950
+Am I on the naughty list?
+
+24
+00:00:52,160 --> 00:00:53,190
+Gregg.
+
+25
+00:00:53,420 --> 00:00:54,660
+You’re on the cover.
