@@ -1,9 +1,15 @@
 import { createApp } from './app.js';
 import { ScriptedElves, type ElfRunner } from './elves.js';
 import { GrokElves } from './elves-grok.js';
+import { OnePasswordVaults } from './onepassword.js';
 import { Santa } from './santa.js';
 import { FakeVaults } from './secrets.js';
-import { secretCatalog } from './workshop-data.js';
+import { elves, secretCatalog } from './workshop-data.js';
+
+// Real 1Password when Santa's token is set, fake vaults otherwise. A missing
+// token switches 1Password off; it never stops the workshop from starting.
+const secrets = OnePasswordVaults.fromEnv(process.env, undefined, elves) ?? new FakeVaults();
+if (secrets instanceof OnePasswordVaults) console.log(`1Password logins for: ${secrets.identities.join(', ')}`);
 
 // The elves think with Grok when its key is set, normally by
 // `op run --environment <id> -- npm run dev`, which loads it from a
@@ -15,10 +21,8 @@ function chooseRunner(): ElfRunner {
   return new GrokElves({ apiKey, catalog: secretCatalog, fallback: script, model: process.env.XAI_MODEL || undefined });
 }
 
-// Fake vaults until the 1Password provider (#7) lands. A missing token must
-// switch a capability off, never stop the workshop from starting.
 const santa = new Santa({
-  secrets: new FakeVaults(),
+  secrets,
   runner: chooseRunner(),
   pauseMs: Number(process.env.SANTA_PAUSE_MS ?? 1200),
   logFile: '.santa/events.jsonl',
