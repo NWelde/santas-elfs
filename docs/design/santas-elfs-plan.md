@@ -58,13 +58,44 @@ exactly that, followed by the same thing happening live.
    route or check stock. Coding agents such as Claude Code and Codex are just
    more elves.
 
+## How we use 1Password
+
+santas-elfs is built on 1Password, not just next to it. Each part of the
+workshop is one 1Password feature, so the demo can point at every one.
+
+| In the workshop | 1Password feature | What it does here |
+|---|---|---|
+| Workshop teams | Vaults | One vault per team. Santa's list has its own. |
+| Each elf | Service accounts | Each elf's own login opens its team's vault only |
+| Asking for a secret | Secret references | Elves name secrets as op:// links, never values |
+| Using a secret | `op run` | The secret goes into the tool, never into the model |
+| Santa's task board | Items API (SDK) | Santa pins each task as an item in a board vault |
+| A one-time borrow | Item sharing | A view-once share that expires within an hour |
+| Elf brains | Environments | Each elf's model key lives in an Environment |
+| Coding elves | Environments MCP server | Claude Code and Codex manage settings, never see values |
+| Santa's audit trail | Events API | 1Password's own record of who opened what |
+
+**Why it matters.** The refusal in the demo comes from 1Password itself: an
+elf's service account simply cannot open another team's vault. Santa's rules
+sit on top as a second lock, so a bug in Santa cannot leak a secret.
+
+**Limits we checked.** Service accounts cannot open Personal, Private or the
+default Shared vault, so the workshop needs its own vaults. Their vault
+permissions cannot change after creation. Each token has its own hourly read
+limit, so one token per elf also gives each elf its own budget. The Events API
+needs a Business account, so it may stay a "next step" today.
+
+**The event's starter project uses the same pieces.** It runs its shopping elf
+with `op run --environment` and a Grok key stored in a 1Password Environment.
+Our elves will start the same way.
+
 ## The demo
 
 **The video.** A short, cute animation. Santa is directing his elves in a busy
-workshop. One elf from Gift Wrapping wanders into something it should not see:
-another team's secret, or the Naughty and Nice List. The vault door slams shut.
-Santa appears and gives the elf a gentle, funny telling-off. The elf goes back
-to wrapping. Nathan is writing the story now. He plans to make the video with
+workshop. Greg, an elf from the Toy Factory, wanders into something he should
+not see: the Gift Wrapping team's secret wrapping theme. The vault door slams
+shut. Santa appears and gives Greg a gentle, funny telling-off. Greg blushes
+and goes back to building toys. Nathan is writing the story now. He plans to make the video with
 Astra 6.3.
 
 **The live part.** Right after the video, we show the same moment for real.
@@ -132,4 +163,5 @@ message to the elf.
   hours, roles (admin, maintainer, operator, viewer), and an audit log.
 - Team coordination for this repository: murmur's head office,
   NWelde/santas-elfs-hq, as described in AGENTS.md.
-- Tracking: plan in #3, 1Password setup in #4.
+- Tracking: plan in #3, 1Password setup in #4, Santa in #6 (PR #10), 1Password provider in #7, elf brains in #8, the screen in #9.
+- 1Password facts checked on 2026-12-12 at https://www.1password.dev: service account vault permissions (`read_items`, `write_items`, `share_items`), SDK `client.items.create` and `client.items.shares.create` with `oneTimeOnly` and `ItemShareDuration.OneHour`, Environments and its MCP server, and the Events API (Business accounts only).
