@@ -238,3 +238,22 @@ main { max-width: none; padding: 18px 28px 12px; }
 @media (prefers-reduced-motion: reduce) { .snow, .bubble-face, .lights span, .agent.active-agent .avatar { animation: none !important; } .snow { display: none; } }
 .graph-world .active-agent .avatar, .graph-world .active-agent .router-icon { outline: 0; }
 .graph-world .lines .active-line { stroke: #39d17a; }
+
+.workspace-actions .sound { border-radius: 999px; background: var(--cream); color: var(--holly); border-color: var(--holly); }
+.workspace-actions .sound[aria-pressed="true"] { background: var(--holly); color: white; }
+.naughty-list {
+  width: calc(100% - 28px);
+  margin: 14px auto 0;
+  border: 1px solid #ecd5a9;
+  border-spacing: 0;
+  border-radius: 0 0 10px 10px;
+  background: #fffdf8;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.naughty-list caption { padding: 7px 12px; background: #fae6be; color: #841b21; text-align: left; font-weight: 750; border-radius: 10px 10px 0 0; }
+.naughty-list th, .naughty-list td { padding: 4px 9px; text-align: center; }
+.naughty-list th:first-child { text-align: left; }
+.naughty-list thead { color: var(--holly); font-size: 12px; }
+.naughty-list .naughty { color: #a31c24; font-weight: 800; background: #ffe4dc; }
+.log-panel .agent-activity { max-height: max(290px, calc(100dvh - 420px)); }
