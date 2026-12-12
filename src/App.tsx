@@ -1,13 +1,19 @@
 import { useEffect, useMemo, useState } from 'react';
-import type { WorkshopEvent, WorkshopView } from '../shared/workshop';
+import type { OnePasswordFeature, WorkshopEvent, WorkshopView } from '../shared/workshop';
+import { ONE_PASSWORD_FEATURES } from '../shared/workshop';
 import { GraphCanvas, type GraphNode } from './GraphCanvas';
 
-// A first workshop screen. Issue #9 turns it into the demo screen.
 const KIND_ICON: Record<WorkshopEvent['kind'], string> = {
-  assigned: '📋', step: '🔨', granted: '🔑', refused: '🔒', reprimand: '🎅',
-  'borrow-requested': '🙋', 'borrow-approved': '✅', 'borrow-denied': '🚫', 'borrow-used': '🎟️',
+  posted: '📌', assigned: '📜', step: '🔨', granted: '🔑', refused: '🔒', reprimand: '🎅',
+  'borrow-requested': '🙋', 'borrow-approved': '🎁', 'borrow-denied': '🚫', 'borrow-used': '🎟️',
   done: '🎄', failed: '⚠️',
 };
+
+// Snowflakes are decoration only: fixed positions so the page never reflows.
+const FLAKES = Array.from({ length: 36 }, (_, index) => ({
+  left: (index * 37) % 100, delay: (index * 0.71) % 9, duration: 7 + (index % 6), size: 8 + (index % 4) * 4,
+}));
+const LIGHTS = ['red', 'gold', 'green', 'blue'];
 
 export function App() {
   const [view, setView] = useState<WorkshopView | null>(null);
@@ -20,7 +26,7 @@ export function App() {
       if (!response.ok) throw new Error();
       setView(await response.json());
       setError(null);
-    } catch { setError('Santa is not answering. Start the coordinator with npm run dev.'); }
+    } catch { setError('Santa is not answering. Start the workshop with npm run dev.'); }
   }
 
   useEffect(() => {
@@ -38,48 +44,79 @@ export function App() {
     else void load();
   }
 
-  const latest = view?.events.at(-1);
+  const events = view?.events ?? [];
+  const latest = events.at(-1);
+  // Santa's telling-off stays on screen for the next few moments of the story.
+  const scolding = events.slice(-7).find(event => event.kind === 'reprimand');
+  const scolded = scolding?.elfId ?? null;
+
   const nodes: GraphNode[] = useMemo(() => (view?.elves ?? []).map(elf => {
     const team = view!.teams.find(item => item.name === elf.team);
     return {
-      id: elf.id, name: elf.name, subtitle: elf.team, emoji: elf.emoji, color: team?.color ?? 'gray',
-      active: latest?.elfId === elf.id, selected: selected === elf.id,
+      id: elf.id, name: elf.name, subtitle: `${team?.emoji ?? ''} ${elf.team} vault`, emoji: scolded === elf.id ? '😳' : elf.emoji,
+      color: team?.color ?? 'gray', active: latest?.elfId === elf.id, selected: selected === elf.id,
       onSelect: () => setSelected(current => current === elf.id ? null : elf.id),
     };
-  }), [view, latest, selected]);
+  }), [view, latest, selected, scolded]);
+
+  const used = useMemo(() => {
+    const counts = new Map<OnePasswordFeature, number>();
+    for (const event of events) if (event.feature) counts.set(event.feature, (counts.get(event.feature) ?? 0) + 1);
+    return counts;
+  }, [events]);
 
   const pending = view?.borrows.filter(borrow => borrow.status === 'pending') ?? [];
-  const events = (view?.events ?? []).filter(event => !selected || event.elfId === selected).slice().reverse();
+  const shown = events.filter(event => !selected || event.elfId === selected).slice().reverse();
+  const elfName = (id: string | null) => view?.elves.find(elf => elf.id === id)?.name;
 
-  return <>
+  return <div className="north-pole">
+    <div className="snow" aria-hidden="true">{FLAKES.map((flake, index) => <span key={index} style={{ left: `${flake.left}%`, animationDelay: `${flake.delay}s`, animationDuration: `${flake.duration}s`, fontSize: flake.size }}>❄</span>)}</div>
     <header className="topbar">
-      <span className="brand">santas-elfs<span className="brand-mark">.</span></span>
-      <span className="workspace-label">Santa's workshop</span>
-      <span className={`connection ${error ? 'offline' : 'connected'}`}><span className="status-dot" />Secrets: {view?.secretSource ?? 'unknown'}</span>
+      <span className="brand">🎄 santas-elfs</span>
+      <span className="workspace-label">Santa's workshop, guarded by 1Password</span>
+      <span className={`op-pill ${view?.secretSource === '1Password' ? 'live' : ''}`}>🔐 Secrets from <strong>{view?.secretSource ?? '...'}</strong></span>
     </header>
+    <div className="lights" aria-hidden="true">{Array.from({ length: 28 }, (_, index) => <span key={index} className={LIGHTS[index % LIGHTS.length]} style={{ animationDelay: `${(index % 7) * 0.3}s` }} />)}</div>
     <main>
       <div className="project-toolbar">
-        <div className="breadcrumb"><strong>The North Pole</strong></div>
-        <div className="workspace-actions"><button className="primary" onClick={() => void post('/api/v1/demo')}>Run the workshop</button></div>
+        <div className="breadcrumb"><strong>The North Pole</strong><span>·</span><span className="crumb-note">{view?.tasks.length ?? 0} tasks on the board</span></div>
+        <div className="workspace-actions"><button className="primary start" onClick={() => void post('/api/v1/demo')}>🎅 Start the workshop</button></div>
       </div>
       {error && <p className="error">{error}</p>}
       <div className="layout">
-        <GraphCanvas nodes={nodes} scope="Workshop" onCoordi={() => setSelected(null)} coordiSelected={!selected}
-          onConnection={id => setSelected(id)} connectionSelected={selected} />
-        <aside className="inspector">
-          <div className="chat-header"><span className="mini">🎅</span><div><strong>Santa's log</strong><small>{selected ? `Only ${view?.elves.find(elf => elf.id === selected)?.name}` : 'Every elf'}</small></div></div>
+        <div className="stage">
+          <GraphCanvas nodes={nodes} scope="Workshop" onCoordi={() => setSelected(null)} coordiSelected={!selected}
+            onConnection={id => setSelected(id)} connectionSelected={selected} />
+          {scolding && <div className="santa-bubble" role="status"><span className="bubble-face">🎅</span><p>{scolding.text}</p></div>}
+        </div>
+        <aside className="inspector log-panel">
+          <div className="chat-header"><span className="mini">📜</span><div><strong>Santa's log</strong><small>{selected ? `Only ${elfName(selected)}` : 'Every elf, live'}</small></div></div>
           <div className="agent-activity">
             {pending.map(borrow => <div key={borrow.id} className="borrow">
-              <p><strong>{view?.elves.find(elf => elf.id === borrow.elfId)?.name}</strong> asks to use <code>{borrow.reference}</code> once.</p>
-              <p className="hint">{borrow.reason}</p>
-              <button className="primary" onClick={() => void post(`/api/v1/borrows/${borrow.id}/approve`)}>Yes, once</button>{' '}
+              <p className="borrow-title">🙋 {elfName(borrow.elfId)} asks to borrow</p>
+              <p><code>{borrow.reference}</code></p>
+              <p className="hint">"{borrow.reason}"</p>
+              <p className="hint">Yes sends a one-time 1Password share that expires within the hour.</p>
+              <button className="primary" onClick={() => void post(`/api/v1/borrows/${borrow.id}/approve`)}>🎁 Yes, once</button>{' '}
               <button onClick={() => void post(`/api/v1/borrows/${borrow.id}/deny`)}>No</button>
             </div>)}
-            {!events.length && <p className="hint">Nothing yet. Press "Run the workshop".</p>}
-            {events.map(event => <p key={event.id} className={`log-line ${event.kind}`}><span aria-hidden="true">{KIND_ICON[event.kind]}</span> {event.text}</p>)}
+            {!shown.length && <p className="hint">The workshop is quiet. Press "Start the workshop".</p>}
+            {shown.map(event => <div key={event.id} className={`log-line ${event.kind}`}>
+              <span className="log-icon" aria-hidden="true">{KIND_ICON[event.kind]}</span>
+              <div><p>{event.text}</p>{event.feature && <span className="op-chip">1Password · {event.feature}</span>}</div>
+            </div>)}
           </div>
         </aside>
       </div>
+      <section className="op-features" aria-label="How 1Password runs the workshop">
+        <h2>🔐 How 1Password runs the workshop</h2>
+        <div className="feature-grid">{ONE_PASSWORD_FEATURES.map(({ feature, role }) => {
+          const count = used.get(feature) ?? 0;
+          return <div key={feature} className={`feature ${count ? 'lit' : ''}`}>
+            <strong>{feature}</strong><p>{role}</p><small>{count ? `used ${count} ${count === 1 ? 'time' : 'times'}` : feature === 'Environments' ? 'next: elf brains (#8)' : 'waiting'}</small>
+          </div>;
+        })}</div>
+      </section>
     </main>
-  </>;
+  </div>;
 }
